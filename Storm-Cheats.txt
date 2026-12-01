@@ -1,4 +1,4 @@
--- language: Lua, file: storm_cheats_v8.lua, target: Delta Executor (mobile), Roblox
+-- language: Lua, file: storm_cheats_v10.lua, target: Delta Executor (mobile), Roblox
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -13,37 +13,27 @@ local IS_MOBILE = UserInputService.TouchEnabled and not UserInputService.Keyboar
 
 local Config = {
     aimbot = {
-        enabled = false,
-        fov = 150,
-        smooth = 25,
-        team_check = true,
-        part = "Head",
-        wall_check = true,
-        show_fov = true,
-        lock_char = true,
+        enabled = false, fov = 150, smooth = 25, team_check = true, part = "Head", wall_check = true, show_fov = true, lock_char = true,
     },
     esp = {
-        enabled = false,
-        box = true,
-        name = true,
-        info = true,
-        team_check = true,
+        enabled = false, box = true, name = true, info = true, team_check = true,
     },
     exploits = {
-        speed = 16,
-        jump = 50,
+        speed = 16, jump = 50,
+        spin = false, spin_speed = 15,
     },
 }
 
 local ESP = {}
 local bypass_hook = false
 local char_gyro = nil
+local spin_conn = nil
+local spin_angle = 0
 
 local C = {
     bg        = Color3.fromRGB(12, 12, 16),
     panel     = Color3.fromRGB(20, 20, 26),
-    item      = Color3.fromRGB(32, 32, 42),   -- Um pouco mais claro pra destacar a aba ativa
-    itemHover = Color3.fromRGB(45, 45, 55),
+    item      = Color3.fromRGB(32, 32, 42),
     accent    = Color3.fromRGB(0, 200, 255),
     accent2   = Color3.fromRGB(147, 51, 234),
     text      = Color3.fromRGB(240, 240, 245),
@@ -58,25 +48,11 @@ if getgenv().StormRuntime then
         for _, d in ipairs(old.drawings) do pcall(function() d:Remove() end) end
     end
 end
-if getgenv().StormOldNameCall then
-    pcall(function()
-        local mt = getrawmetatable(game)
-        if mt then
-            pcall(setreadonly, mt, false)
-            mt.__namecall = getgenv().StormOldNameCall
-            pcall(setreadonly, mt, true)
-        end
-    end)
-    getgenv().StormOldNameCall = nil
-end
 
 getgenv().StormRuntime = { drawings = {}, gui = nil }
-local function track_drawing(d)
-    if d then table.insert(getgenv().StormRuntime.drawings, d) end
-    return d
-end
+local function track_drawing(d) if d then table.insert(getgenv().StormRuntime.drawings, d) end return d end
 
--- ===================== UI PROFISSIONAL =====================
+-- ===================== UI =====================
 local gui_parent = (gethui and gethui()) or game:GetService("CoreGui")
 
 local ScreenGui = Instance.new("ScreenGui")
@@ -89,8 +65,8 @@ ScreenGui.Parent = gui_parent
 getgenv().StormRuntime.gui = ScreenGui
 
 local Main = Instance.new("Frame")
-Main.Size = UDim2.new(0, 400, 0, 280)
-Main.Position = UDim2.new(0.5, -200, 0.5, -140)
+Main.Size = UDim2.new(0, 380, 0, 260)
+Main.Position = UDim2.new(0.5, -190, 0.5, -130)
 Main.BackgroundColor3 = C.bg
 Main.BorderSizePixel = 0
 Main.Active = true
@@ -105,7 +81,10 @@ main_stroke.Thickness = 1.5
 main_stroke.Transparency = 0.2
 main_stroke.Parent = Main
 
--- Fundo Animado (Gradient)
+local ui_scale = Instance.new("UIScale")
+ui_scale.Scale = math.clamp(Camera.ViewportSize.X / 550, 0.75, 0.9)
+ui_scale.Parent = Main
+
 local bgFrame = Instance.new("Frame", Main)
 bgFrame.Size = UDim2.new(1, 0, 1, 0)
 bgFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -117,10 +96,6 @@ bgGradient.Color = ColorSequence.new({
     ColorSequenceKeypoint.new(1, Color3.fromRGB(15, 15, 20))
 })
 bgGradient.Rotation = 45
-
-local ui_scale = Instance.new("UIScale")
-ui_scale.Scale = math.clamp(Camera.ViewportSize.X / 600, 0.7, 0.85) -- Fix pra n ficar gigante
-ui_scale.Parent = Main
 
 local Header = Instance.new("Frame")
 Header.Size = UDim2.new(1, 0, 0, 36)
@@ -221,7 +196,7 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 local TabsPane = Instance.new("Frame")
-TabsPane.Size = UDim2.new(0, 105, 1, -46)
+TabsPane.Size = UDim2.new(0, 100, 1, -46)
 TabsPane.Position = UDim2.new(0, 10, 0, 36)
 TabsPane.BackgroundTransparency = 1
 TabsPane.ZIndex = 2
@@ -229,8 +204,8 @@ TabsPane.Parent = Main
 Instance.new("UIListLayout", TabsPane).Padding = UDim.new(0, 4)
 
 local Content = Instance.new("Frame")
-Content.Size = UDim2.new(1, -125, 1, -50)
-Content.Position = UDim2.new(0, 115, 0, 41)
+Content.Size = UDim2.new(1, -120, 1, -50)
+Content.Position = UDim2.new(0, 110, 0, 41)
 Content.BackgroundTransparency = 1
 Content.ZIndex = 2
 Content.Parent = Main
@@ -239,23 +214,16 @@ local Pages, TabBtns = {}, {}
 
 local function switch_tab(name)
     for n, p in pairs(Pages) do
-        if n == name then
-            p.Visible = true
-        else
-            p.Visible = false
-        end
+        p.Visible = (n == name)
     end
     for n, b in pairs(TabBtns) do
-        if n == name then
-            TweenService:Create(b, TweenInfo.new(0.15), {BackgroundColor3 = C.item}):Play()
-            -- Corrigido: TextColor3 é uma propriedade do próprio TextButton, não TextLabel
-            TweenService:Create(b, TweenInfo.new(0.15), {TextColor3 = C.text}):Play()
-            if b.UIStroke then b.UIStroke.Transparency = 0 end
+        local active = (n == name)
+        if b.TextLabel then
+            b.TextLabel.TextColor3 = active and C.text or C.dim
         else
-            TweenService:Create(b, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(25, 25, 32)}):Play()
-            TweenService:Create(b, TweenInfo.new(0.15), {TextColor3 = C.dim}):Play()
-            if b.UIStroke then b.UIStroke.Transparency = 1 end
+            b.TextColor3 = active and C.text or C.dim
         end
+        b.BackgroundColor3 = active and C.item or Color3.fromRGB(25, 25, 32)
     end
 end
 
@@ -273,12 +241,6 @@ local function add_tab(name, label)
     b.Parent = TabsPane
     Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
     Instance.new("UIPadding", b).PaddingLeft = UDim.new(0, 10)
-    
-    local stroke = Instance.new("UIStroke", b)
-    stroke.Color = C.accent
-    stroke.Thickness = 1
-    stroke.Transparency = 1
-    b.UIStroke = stroke
 
     TabBtns[name] = b
 
@@ -305,7 +267,7 @@ local function add_tab(name, label)
     return page
 end
 
--- ===================== ELEMENTOS UI =====================
+-- ===================== ELEMENTOS =====================
 local function section(parent, txt)
     local l = Instance.new("TextLabel")
     l.Size = UDim2.new(1, 0, 0, 16)
@@ -540,7 +502,6 @@ local function aim_step()
         if char_gyro and char_gyro.Parent then char_gyro:Destroy() char_gyro = nil end
         return
     end
-
     local target = get_aim_target()
     if not target then return end
 
@@ -566,9 +527,9 @@ local function aim_step()
         end
     end
 end
-
 RunService:BindToRenderStep("StormAimbot", Enum.RenderPriority.Camera.Value + 1, aim_step)
 
+-- FOV Circle
 local fov_circle
 pcall(function()
     fov_circle = track_drawing(Drawing.new("Circle"))
@@ -577,7 +538,6 @@ pcall(function()
 end)
 RunService.RenderStepped:Connect(function()
     if fov_circle then
-        -- Só mostra o círculo se o menu estiver fechado/minimizado
         fov_circle.Visible = Config.aimbot.show_fov and not Main.Visible
         fov_circle.Radius = Config.aimbot.fov
         fov_circle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
@@ -590,13 +550,10 @@ local function create_esp(player)
     local d = {}
     d.box = track_drawing(Drawing.new("Square"))
     d.box.Thickness = 1; d.box.Filled = false; d.box.Transparency = 1; d.box.Color = C.accent; d.box.Visible = false
-
     d.name = track_drawing(Drawing.new("Text"))
     d.name.Size = 13; d.name.Center = true; d.name.Outline = true; d.name.Color = Color3.fromRGB(255, 255, 255); d.name.Visible = false
-
     d.info = track_drawing(Drawing.new("Text"))
     d.info.Size = 11; d.info.Center = true; d.info.Outline = true; d.info.Color = C.accent; d.info.Visible = false
-
     ESP[player] = d
 end
 
@@ -650,7 +607,7 @@ Players.PlayerAdded:Connect(function(p) p.CharacterAdded:Connect(function() task
 for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer and Config.esp.enabled then create_esp(p) end end
 Players.PlayerRemoving:Connect(remove_esp)
 
--- ===================== EXPLOITS =====================
+-- ===================== EXPLOITS E SPINBOT =====================
 local function get_char() local c = LocalPlayer.Character; return c, c and c:FindFirstChildOfClass("Humanoid"), c and c:FindFirstChild("HumanoidRootPart") end
 local function apply_speed(v) Config.exploits.speed = v; local _, h = get_char(); if h then h.WalkSpeed = v end end
 local function apply_jump(v) Config.exploits.jump = v; local _, h = get_char(); if h then h.UseJumpPower = true; h.JumpPower = v end end
@@ -713,46 +670,80 @@ local function tp_nearest()
     if target_pos then hrp.CFrame = CFrame.new(target_pos + Vector3.new(0,3,0)) end
 end
 
+-- Lógica do Spinbot
+local function start_spin()
+    if spin_conn then spin_conn:Disconnect() end
+    spin_conn = RunService.RenderStepped:Connect(function()
+        local _, _, hrp = get_char()
+        if hrp and Config.exploits.spin then
+            spin_angle = spin_angle + math.rad(Config.exploits.spin_speed)
+            if spin_angle > math.pi * 2 then spin_angle = spin_angle - (math.pi * 2) end
+            local look = hrp.CFrame.LookVector
+            local flat_look = Vector3.new(look.X, 0, look.Z).Unit
+            hrp.CFrame = CFrame.new(hrp.Position, hrp.Position + (flat_look * math.cos(spin_angle) + flat_look:Cross(Vector3.new(0,1,0)) * math.sin(spin_angle)))
+        end
+    end)
+end
+
+local function set_spin(on)
+    Config.exploits.spin = on
+    if on then start_spin() else if spin_conn then spin_conn:Disconnect(); spin_conn = nil end end
+end
+
 LocalPlayer.CharacterAdded:Connect(function() task.wait(1); apply_speed(Config.exploits.speed); apply_jump(Config.exploits.jump) end)
 
--- ===================== PÁGINAS =====================
-local aim_page = add_tab("Aimbot", "Aimbot")
-section(aim_page, "Geral")
-toggle(aim_page, "Ativar Aimbot", false, function(v) Config.aimbot.enabled = v end)
-section(aim_page, "Mira")
-slider(aim_page, "FOV (px)", 20, 500, Config.aimbot.fov, function(v) Config.aimbot.fov = v end)
-slider(aim_page, "Suavização", 0, 100, Config.aimbot.smooth, function(v) Config.aimbot.smooth = v end)
-cycle(aim_page, "Parte alvo", { "Head", "Torso", "HumanoidRootPart" }, 1, function(v) Config.aimbot.part = v end)
-toggle(aim_page, "Checar time", true, function(v) Config.aimbot.team_check = v end)
-section(aim_page, "Avançado")
-toggle(aim_page, "Wall check", true, function(v) Config.aimbot.wall_check = v end)
-toggle(aim_page, "Travar Personagem", true, function(v) Config.aimbot.lock_char = v end)
-toggle(aim_page, "Mostrar FOV", true, function(v) Config.aimbot.show_fov = v end)
+-- ===================== PÁGINAS (COM PROTEÇÃO) =====================
+local function build_aim_page()
+    local aim_page = add_tab("Aimbot", "Aimbot")
+    section(aim_page, "Geral")
+    toggle(aim_page, "Ativar Aimbot", false, function(v) Config.aimbot.enabled = v end)
+    section(aim_page, "Mira")
+    slider(aim_page, "FOV (px)", 20, 500, Config.aimbot.fov, function(v) Config.aimbot.fov = v end)
+    slider(aim_page, "Suavização", 0, 100, Config.aimbot.smooth, function(v) Config.aimbot.smooth = v end)
+    cycle(aim_page, "Parte alvo", { "Head", "Torso", "HumanoidRootPart" }, 1, function(v) Config.aimbot.part = v end)
+    toggle(aim_page, "Checar time", true, function(v) Config.aimbot.team_check = v end)
+    section(aim_page, "Avançado")
+    toggle(aim_page, "Wall check", true, function(v) Config.aimbot.wall_check = v end)
+    toggle(aim_page, "Travar Personagem", true, function(v) Config.aimbot.lock_char = v end)
+    toggle(aim_page, "Mostrar FOV", true, function(v) Config.aimbot.show_fov = v end)
+end
 
-local esp_page = add_tab("ESP", "Visual")
-section(esp_page, "Geral")
-toggle(esp_page, "Ativar ESP", false, function(v)
-    Config.esp.enabled = v
-    if v then for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer then create_esp(p) end end
-    else for player in pairs(ESP) do remove_esp(player) end end
-end)
-toggle(esp_page, "Checar time", true, function(v) Config.esp.team_check = v end)
-section(esp_page, "Elementos")
-toggle(esp_page, "Caixa", true, function(v) Config.esp.box = v end)
-toggle(esp_page, "Nome", true, function(v) Config.esp.name = v end)
-toggle(esp_page, "HP + Distância", true, function(v) Config.esp.info = v end)
+local function build_esp_page()
+    local esp_page = add_tab("ESP", "Visual")
+    section(esp_page, "Geral")
+    toggle(esp_page, "Ativar ESP", false, function(v)
+        Config.esp.enabled = v
+        if v then for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer then create_esp(p) end end
+        else for player in pairs(ESP) do remove_esp(player) end end
+    end)
+    toggle(esp_page, "Checar time", true, function(v) Config.esp.team_check = v end)
+    section(esp_page, "Elementos")
+    toggle(esp_page, "Caixa", true, function(v) Config.esp.box = v end)
+    toggle(esp_page, "Nome", true, function(v) Config.esp.name = v end)
+    toggle(esp_page, "HP + Distância", true, function(v) Config.esp.info = v end)
+end
 
-local exp_page = add_tab("Exploits", "Exploits")
-section(exp_page, "Movimento")
-slider(exp_page, "WalkSpeed", 16, 500, Config.exploits.speed, apply_speed)
-slider(exp_page, "JumpPower", 50, 500, Config.exploits.jump, apply_jump)
-toggle(exp_page, "Fly", false, function(v) if v then start_fly() else stop_fly() end end)
-toggle(exp_page, "Noclip", false, set_noclip)
-toggle(exp_page, "Pulo infinito", false, set_infinite_jump)
-section(exp_page, "Ações")
-button(exp_page, "TP pro jogador mais próximo", tp_nearest)
-section(exp_page, "Durabilidade")
-toggle(exp_page, "God mode", false, set_god)
+local function build_exp_page()
+    local exp_page = add_tab("Exploits", "Exploits")
+    section(exp_page, "Movimento")
+    slider(exp_page, "WalkSpeed", 16, 500, Config.exploits.speed, apply_speed)
+    slider(exp_page, "JumpPower", 50, 500, Config.exploits.jump, apply_jump)
+    toggle(exp_page, "Fly", false, function(v) if v then start_fly() else stop_fly() end end)
+    toggle(exp_page, "Noclip", false, set_noclip)
+    toggle(exp_page, "Pulo infinito", false, set_infinite_jump)
+    section(exp_page, "Combate")
+    toggle(exp_page, "Spinbot", false, set_spin)
+    slider(exp_page, "Spin Speed", 5, 100, Config.exploits.spin_speed, function(v) Config.exploits.spin_speed = v end)
+    section(exp_page, "Ações")
+    button(exp_page, "TP pro jogador mais próximo", tp_nearest)
+    section(exp_page, "Durabilidade")
+    toggle(exp_page, "God mode", false, set_god)
+end
+
+-- Executa construção de páginas isoladamente
+pcall(build_aim_page)
+pcall(build_esp_page)
+pcall(build_exp_page)
 
 switch_tab("Aimbot")
 
