@@ -1,4 +1,4 @@
--- language: Lua, file: storm_cheats_v10.lua, target: Delta Executor (mobile), Roblox
+-- language: Lua, file: storm_cheats_v11.lua, target: Delta Executor (mobile), Roblox
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -30,14 +30,15 @@ local char_gyro = nil
 local spin_conn = nil
 local spin_angle = 0
 
+-- Cores Premium
 local C = {
-    bg        = Color3.fromRGB(12, 12, 16),
-    panel     = Color3.fromRGB(20, 20, 26),
-    item      = Color3.fromRGB(32, 32, 42),
-    accent    = Color3.fromRGB(0, 200, 255),
-    accent2   = Color3.fromRGB(147, 51, 234),
-    text      = Color3.fromRGB(240, 240, 245),
-    dim       = Color3.fromRGB(140, 140, 150),
+    bg        = Color3.fromRGB(14, 14, 18), -- Fundo muito escuro
+    panel     = Color3.fromRGB(22, 22, 30), -- Painel lateral
+    item      = Color3.fromRGB(32, 32, 42), -- Item normal
+    accent    = Color3.fromRGB(0, 200, 255), -- Ciano brilhante
+    accent2   = Color3.fromRGB(147, 51, 234), -- Roxo neon
+    text      = Color3.fromRGB(245, 245, 250),
+    dim       = Color3.fromRGB(140, 140, 155),
 }
 
 -- ===================== CLEANUP =====================
@@ -65,37 +66,47 @@ ScreenGui.Parent = gui_parent
 getgenv().StormRuntime.gui = ScreenGui
 
 local Main = Instance.new("Frame")
-Main.Size = UDim2.new(0, 380, 0, 260)
-Main.Position = UDim2.new(0.5, -190, 0.5, -130)
+Main.Size = UDim2.new(0, 360, 0, 260)
+Main.Position = UDim2.new(0.5, -180, 0.5, -130)
 Main.BackgroundColor3 = C.bg
 Main.BorderSizePixel = 0
 Main.Active = true
 Main.Draggable = true
 Main.ClipsDescendants = true
 Main.Parent = ScreenGui
-Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 8)
 
-local main_stroke = Instance.new("UIStroke")
-main_stroke.Color = Color3.fromRGB(60, 60, 80)
-main_stroke.Thickness = 1.5
-main_stroke.Transparency = 0.2
-main_stroke.Parent = Main
+-- Sombra (Efeito Premium)
+local shadow = Instance.new("ImageLabel")
+shadow.Name = "Shadow"
+shadow.AnchorPoint = Vector2.new(0.5, 0.5)
+shadow.Size = UDim2.new(1, 40, 1, 40)
+shadow.Position = UDim2.new(0.5, 0, 0.5, 0)
+shadow.BackgroundTransparency = 1
+shadow.Image = "rbxassetid://1316045217"
+shadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
+shadow.ImageTransparency = 0.5
+shadow.ScaleType = Enum.ScaleType.Slice
+shadow.SliceCenter = Rect.new(10, 10, 118, 118)
+shadow.ZIndex = -1
+shadow.Parent = Main
 
-local ui_scale = Instance.new("UIScale")
-ui_scale.Scale = math.clamp(Camera.ViewportSize.X / 550, 0.75, 0.9)
-ui_scale.Parent = Main
-
+-- Gradiente Estático de Fundo
 local bgFrame = Instance.new("Frame", Main)
 bgFrame.Size = UDim2.new(1, 0, 1, 0)
 bgFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 bgFrame.ZIndex = 0
 local bgGradient = Instance.new("UIGradient", bgFrame)
 bgGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(15, 15, 20)),
-    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(35, 20, 50)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(15, 15, 20))
+    ColorSequenceKeypoint.new(0, C.bg),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(30, 20, 45)), -- Tom roxo escuro
+    ColorSequenceKeypoint.new(1, C.bg)
 })
 bgGradient.Rotation = 45
+
+local ui_scale = Instance.new("UIScale")
+ui_scale.Scale = math.clamp(Camera.ViewportSize.X / 600, 0.75, 0.9)
+ui_scale.Parent = Main
 
 local Header = Instance.new("Frame")
 Header.Size = UDim2.new(1, 0, 0, 36)
@@ -128,7 +139,7 @@ SubTitle.Parent = Header
 local MinBtn = Instance.new("TextButton")
 MinBtn.Size = UDim2.new(0, 26, 0, 26)
 MinBtn.Position = UDim2.new(1, -62, 0.5, -13)
-MinBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+MinBtn.BackgroundColor3 = C.item
 MinBtn.Text = "—"
 MinBtn.TextColor3 = C.dim
 MinBtn.Font = Enum.Font.GothamBold
@@ -140,9 +151,9 @@ Instance.new("UICorner", MinBtn).CornerRadius = UDim.new(0, 6)
 local CloseBtn = Instance.new("TextButton")
 CloseBtn.Size = UDim2.new(0, 26, 0, 26)
 CloseBtn.Position = UDim2.new(1, -32, 0.5, -13)
-CloseBtn.BackgroundColor3 = Color3.fromRGB(40, 20, 25)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(45, 20, 25)
 CloseBtn.Text = "×"
-CloseBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
+CloseBtn.TextColor3 = Color3.fromRGB(255, 80, 80)
 CloseBtn.Font = Enum.Font.GothamBold
 CloseBtn.TextSize = 16
 CloseBtn.ZIndex = 2
@@ -218,12 +229,11 @@ local function switch_tab(name)
     end
     for n, b in pairs(TabBtns) do
         local active = (n == name)
-        if b.TextLabel then
-            b.TextLabel.TextColor3 = active and C.text or C.dim
-        else
-            b.TextColor3 = active and C.text or C.dim
-        end
         b.BackgroundColor3 = active and C.item or Color3.fromRGB(25, 25, 32)
+        b.TextColor3 = active and C.text or C.dim
+        if b:FindFirstChild("UIStroke") then
+            b.UIStroke.Transparency = active and 0 or 1
+        end
     end
 end
 
@@ -241,6 +251,11 @@ local function add_tab(name, label)
     b.Parent = TabsPane
     Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
     Instance.new("UIPadding", b).PaddingLeft = UDim.new(0, 10)
+
+    local stroke = Instance.new("UIStroke", b)
+    stroke.Color = C.accent
+    stroke.Thickness = 1
+    stroke.Transparency = 1
 
     TabBtns[name] = b
 
@@ -316,28 +331,19 @@ local function toggle(parent, label, init, cb)
     Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
 
     local state = init
-    local function render(anim)
-        local info = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-        if anim then
-            TweenService:Create(track, info, {BackgroundColor3 = state and C.accent or Color3.fromRGB(45, 45, 55)}):Play()
-            TweenService:Create(knob, info, {
-                Position = state and UDim2.new(1, -12, 0.5, -5) or UDim2.new(0, 2, 0.5, -5),
-                BackgroundColor3 = state and Color3.fromRGB(255,255,255) or C.dim
-            }):Play()
-        else
-            track.BackgroundColor3 = state and C.accent or Color3.fromRGB(45, 45, 55)
-            knob.Position = state and UDim2.new(1, -12, 0.5, -5) or UDim2.new(0, 2, 0.5, -5)
-            knob.BackgroundColor3 = state and Color3.fromRGB(255,255,255) or C.dim
-        end
+    local function render()
+        track.BackgroundColor3 = state and C.accent or Color3.fromRGB(45, 45, 55)
+        knob.Position = state and UDim2.new(1, -12, 0.5, -5) or UDim2.new(0, 2, 0.5, -5)
+        knob.BackgroundColor3 = state and Color3.fromRGB(255,255,255) or C.dim
     end
-    render(false)
+    render()
 
     local click = Instance.new("TextButton")
     click.Size = UDim2.new(1, 0, 1, 0); click.BackgroundTransparency = 1; click.Text = ""
     click.Parent = row
     click.MouseButton1Click:Connect(function()
         state = not state
-        render(true)
+        render()
         if cb then cb(state) end
     end)
 end
@@ -550,10 +556,13 @@ local function create_esp(player)
     local d = {}
     d.box = track_drawing(Drawing.new("Square"))
     d.box.Thickness = 1; d.box.Filled = false; d.box.Transparency = 1; d.box.Color = C.accent; d.box.Visible = false
+
     d.name = track_drawing(Drawing.new("Text"))
     d.name.Size = 13; d.name.Center = true; d.name.Outline = true; d.name.Color = Color3.fromRGB(255, 255, 255); d.name.Visible = false
+
     d.info = track_drawing(Drawing.new("Text"))
     d.info.Size = 11; d.info.Center = true; d.info.Outline = true; d.info.Color = C.accent; d.info.Visible = false
+
     ESP[player] = d
 end
 
@@ -670,7 +679,6 @@ local function tp_nearest()
     if target_pos then hrp.CFrame = CFrame.new(target_pos + Vector3.new(0,3,0)) end
 end
 
--- Lógica do Spinbot
 local function start_spin()
     if spin_conn then spin_conn:Disconnect() end
     spin_conn = RunService.RenderStepped:Connect(function()
@@ -740,15 +748,8 @@ local function build_exp_page()
     toggle(exp_page, "God mode", false, set_god)
 end
 
--- Executa construção de páginas isoladamente
 pcall(build_aim_page)
 pcall(build_esp_page)
 pcall(build_exp_page)
 
 switch_tab("Aimbot")
-
-local t = 0
-RunService.RenderStepped:Connect(function()
-    t = t + 0.015
-    bgGradient.Offset = Vector2.new(math.sin(t) * 0.5, math.cos(t) * 0.5)
-end)
