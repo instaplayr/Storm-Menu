@@ -1,4 +1,4 @@
--- language: Lua, file: storm_cheats_v7.lua, target: Delta Executor (mobile), Roblox
+-- language: Lua, file: storm_cheats_v8.lua, target: Delta Executor (mobile), Roblox
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -39,16 +39,15 @@ local ESP = {}
 local bypass_hook = false
 local char_gyro = nil
 
--- Cores base
 local C = {
     bg        = Color3.fromRGB(12, 12, 16),
     panel     = Color3.fromRGB(20, 20, 26),
-    item      = Color3.fromRGB(28, 28, 36),
-    itemHover = Color3.fromRGB(38, 38, 48),
+    item      = Color3.fromRGB(32, 32, 42),   -- Um pouco mais claro pra destacar a aba ativa
+    itemHover = Color3.fromRGB(45, 45, 55),
     accent    = Color3.fromRGB(0, 200, 255),
-    accent2   = Color3.fromRGB(147, 51, 234), -- Roxo neon
+    accent2   = Color3.fromRGB(147, 51, 234),
     text      = Color3.fromRGB(240, 240, 245),
-    dim       = Color3.fromRGB(130, 130, 145),
+    dim       = Color3.fromRGB(140, 140, 150),
 }
 
 -- ===================== CLEANUP =====================
@@ -90,8 +89,8 @@ ScreenGui.Parent = gui_parent
 getgenv().StormRuntime.gui = ScreenGui
 
 local Main = Instance.new("Frame")
-Main.Size = UDim2.new(0, 440, 0, 300)
-Main.Position = UDim2.new(0.5, -220, 0.5, -150)
+Main.Size = UDim2.new(0, 400, 0, 280)
+Main.Position = UDim2.new(0.5, -200, 0.5, -140)
 Main.BackgroundColor3 = C.bg
 Main.BorderSizePixel = 0
 Main.Active = true
@@ -100,14 +99,13 @@ Main.ClipsDescendants = true
 Main.Parent = ScreenGui
 Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
 
--- Borda brilhante (Glassmorphism)
 local main_stroke = Instance.new("UIStroke")
 main_stroke.Color = Color3.fromRGB(60, 60, 80)
 main_stroke.Thickness = 1.5
 main_stroke.Transparency = 0.2
 main_stroke.Parent = Main
 
--- Fundo Animado (Gradient pulsante)
+-- Fundo Animado (Gradient)
 local bgFrame = Instance.new("Frame", Main)
 bgFrame.Size = UDim2.new(1, 0, 1, 0)
 bgFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -121,30 +119,29 @@ bgGradient.Color = ColorSequence.new({
 bgGradient.Rotation = 45
 
 local ui_scale = Instance.new("UIScale")
-ui_scale.Scale = math.clamp(Camera.ViewportSize.X / 550, 0.75, 1)
+ui_scale.Scale = math.clamp(Camera.ViewportSize.X / 600, 0.7, 0.85) -- Fix pra n ficar gigante
 ui_scale.Parent = Main
 
--- Header
 local Header = Instance.new("Frame")
-Header.Size = UDim2.new(1, 0, 0, 40)
+Header.Size = UDim2.new(1, 0, 0, 36)
 Header.BackgroundTransparency = 1
 Header.ZIndex = 2
 Header.Parent = Main
 
 local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, -100, 1, 0)
-Title.Position = UDim2.new(0, 16, 0, 0)
+Title.Position = UDim2.new(0, 14, 0, 0)
 Title.BackgroundTransparency = 1
 Title.Text = "STORM"
 Title.TextColor3 = C.text
 Title.Font = Enum.Font.GothamBlack
-Title.TextSize = 16
+Title.TextSize = 15
 Title.TextXAlignment = Enum.TextXAlignment.Left
 Title.Parent = Header
 
 local SubTitle = Instance.new("TextLabel")
 SubTitle.Size = UDim2.new(1, -100, 1, 0)
-SubTitle.Position = UDim2.new(0, 85, 0, 0)
+SubTitle.Position = UDim2.new(0, 75, 0, 0)
 SubTitle.BackgroundTransparency = 1
 SubTitle.Text = "| CHEATS"
 SubTitle.TextColor3 = C.accent
@@ -154,8 +151,8 @@ SubTitle.TextXAlignment = Enum.TextXAlignment.Left
 SubTitle.Parent = Header
 
 local MinBtn = Instance.new("TextButton")
-MinBtn.Size = UDim2.new(0, 28, 0, 28)
-MinBtn.Position = UDim2.new(1, -68, 0.5, -14)
+MinBtn.Size = UDim2.new(0, 26, 0, 26)
+MinBtn.Position = UDim2.new(1, -62, 0.5, -13)
 MinBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
 MinBtn.Text = "—"
 MinBtn.TextColor3 = C.dim
@@ -166,8 +163,8 @@ MinBtn.Parent = Header
 Instance.new("UICorner", MinBtn).CornerRadius = UDim.new(0, 6)
 
 local CloseBtn = Instance.new("TextButton")
-CloseBtn.Size = UDim2.new(0, 28, 0, 28)
-CloseBtn.Position = UDim2.new(1, -36, 0.5, -14)
+CloseBtn.Size = UDim2.new(0, 26, 0, 26)
+CloseBtn.Position = UDim2.new(1, -32, 0.5, -13)
 CloseBtn.BackgroundColor3 = Color3.fromRGB(40, 20, 25)
 CloseBtn.Text = "×"
 CloseBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
@@ -177,15 +174,14 @@ CloseBtn.ZIndex = 2
 CloseBtn.Parent = Header
 Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
 
--- Bolinha (minimizado)
 local MiniBall = Instance.new("TextButton")
-MiniBall.Size = UDim2.new(0, 50, 0, 50)
-MiniBall.Position = UDim2.new(0, 16, 0.5, -25)
+MiniBall.Size = UDim2.new(0, 46, 0, 46)
+MiniBall.Position = UDim2.new(0, 16, 0.5, -23)
 MiniBall.BackgroundColor3 = C.accent
 MiniBall.Text = "S"
 MiniBall.TextColor3 = Color3.fromRGB(0, 0, 0)
 MiniBall.Font = Enum.Font.GothamBlack
-MiniBall.TextSize = 20
+MiniBall.TextSize = 18
 MiniBall.Visible = false
 MiniBall.Parent = ScreenGui
 Instance.new("UICorner", MiniBall).CornerRadius = UDim.new(1, 0)
@@ -224,51 +220,49 @@ UserInputService.InputEnded:Connect(function(input)
     end
 end)
 
--- Abas (Sidebar)
 local TabsPane = Instance.new("Frame")
-TabsPane.Size = UDim2.new(0, 110, 1, -50)
-TabsPane.Position = UDim2.new(0, 10, 0, 40)
+TabsPane.Size = UDim2.new(0, 105, 1, -46)
+TabsPane.Position = UDim2.new(0, 10, 0, 36)
 TabsPane.BackgroundTransparency = 1
 TabsPane.ZIndex = 2
 TabsPane.Parent = Main
 Instance.new("UIListLayout", TabsPane).Padding = UDim.new(0, 4)
 
 local Content = Instance.new("Frame")
-Content.Size = UDim2.new(1, -135, 1, -55)
-Content.Position = UDim2.new(0, 125, 0, 45)
+Content.Size = UDim2.new(1, -125, 1, -50)
+Content.Position = UDim2.new(0, 115, 0, 41)
 Content.BackgroundTransparency = 1
 Content.ZIndex = 2
 Content.Parent = Main
 
 local Pages, TabBtns = {}, {}
-local activeColor = C.accent
 
 local function switch_tab(name)
     for n, p in pairs(Pages) do
         if n == name then
             p.Visible = true
-            TweenService:Create(p, TweenInfo.new(0.2), {BackgroundTransparency = 1}):Play()
         else
             p.Visible = false
         end
     end
     for n, b in pairs(TabBtns) do
         if n == name then
-            TweenService:Create(b, TweenInfo.new(0.2), {BackgroundColor3 = C.item}):Play()
-            TweenService:Create(b.TextLabel, TweenInfo.new(0.2), {TextColor3 = C.text}):Play()
-            b.UIStroke.Transparency = 0
+            TweenService:Create(b, TweenInfo.new(0.15), {BackgroundColor3 = C.item}):Play()
+            -- Corrigido: TextColor3 é uma propriedade do próprio TextButton, não TextLabel
+            TweenService:Create(b, TweenInfo.new(0.15), {TextColor3 = C.text}):Play()
+            if b.UIStroke then b.UIStroke.Transparency = 0 end
         else
-            TweenService:Create(b, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(20, 20, 25)}):Play()
-            TweenService:Create(b.TextLabel, TweenInfo.new(0.2), {TextColor3 = C.dim}):Play()
-            b.UIStroke.Transparency = 1
+            TweenService:Create(b, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(25, 25, 32)}):Play()
+            TweenService:Create(b, TweenInfo.new(0.15), {TextColor3 = C.dim}):Play()
+            if b.UIStroke then b.UIStroke.Transparency = 1 end
         end
     end
 end
 
 local function add_tab(name, label)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, 0, 0, 32)
-    b.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+    b.Size = UDim2.new(1, 0, 0, 30)
+    b.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
     b.BorderSizePixel = 0
     b.Text = label
     b.TextColor3 = C.dim
@@ -278,10 +272,10 @@ local function add_tab(name, label)
     b.ZIndex = 2
     b.Parent = TabsPane
     Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-    Instance.new("UIPadding", b).PaddingLeft = UDim.new(0, 12)
+    Instance.new("UIPadding", b).PaddingLeft = UDim.new(0, 10)
     
     local stroke = Instance.new("UIStroke", b)
-    stroke.Color = activeColor
+    stroke.Color = C.accent
     stroke.Thickness = 1
     stroke.Transparency = 1
     b.UIStroke = stroke
@@ -300,7 +294,7 @@ local function add_tab(name, label)
     page.Parent = Content
 
     local L = Instance.new("UIListLayout", page)
-    L.Padding = UDim.new(0, 6)
+    L.Padding = UDim.new(0, 5)
     L.SortOrder = Enum.SortOrder.LayoutOrder
     L:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
         page.CanvasSize = UDim2.new(0, 0, 0, L.AbsoluteContentSize.Y + 10)
@@ -314,7 +308,7 @@ end
 -- ===================== ELEMENTOS UI =====================
 local function section(parent, txt)
     local l = Instance.new("TextLabel")
-    l.Size = UDim2.new(1, 0, 0, 18)
+    l.Size = UDim2.new(1, 0, 0, 16)
     l.BackgroundTransparency = 1
     l.Text = string.upper(txt)
     l.TextColor3 = C.accent2
@@ -326,7 +320,7 @@ end
 
 local function toggle(parent, label, init, cb)
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, 0, 0, 32)
+    row.Size = UDim2.new(1, 0, 0, 30)
     row.BackgroundColor3 = C.item
     row.BorderSizePixel = 0
     row.Parent = parent
@@ -339,21 +333,21 @@ local function toggle(parent, label, init, cb)
     l.Text = label
     l.TextColor3 = C.text
     l.Font = Enum.Font.GothamMedium
-    l.TextSize = 12
+    l.TextSize = 11
     l.TextXAlignment = Enum.TextXAlignment.Left
     l.Parent = row
 
     local track = Instance.new("Frame")
-    track.Size = UDim2.new(0, 32, 0, 16)
-    track.Position = UDim2.new(1, -42, 0.5, -8)
+    track.Size = UDim2.new(0, 30, 0, 14)
+    track.Position = UDim2.new(1, -40, 0.5, -7)
     track.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
     track.BorderSizePixel = 0
     track.Parent = row
     Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
 
     local knob = Instance.new("Frame")
-    knob.Size = UDim2.new(0, 12, 0, 12)
-    knob.Position = UDim2.new(0, 2, 0.5, -6)
+    knob.Size = UDim2.new(0, 10, 0, 10)
+    knob.Position = UDim2.new(0, 2, 0.5, -5)
     knob.BackgroundColor3 = C.dim
     knob.BorderSizePixel = 0
     knob.Parent = track
@@ -361,16 +355,16 @@ local function toggle(parent, label, init, cb)
 
     local state = init
     local function render(anim)
-        local info = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+        local info = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
         if anim then
             TweenService:Create(track, info, {BackgroundColor3 = state and C.accent or Color3.fromRGB(45, 45, 55)}):Play()
             TweenService:Create(knob, info, {
-                Position = state and UDim2.new(1, -14, 0.5, -6) or UDim2.new(0, 2, 0.5, -6),
+                Position = state and UDim2.new(1, -12, 0.5, -5) or UDim2.new(0, 2, 0.5, -5),
                 BackgroundColor3 = state and Color3.fromRGB(255,255,255) or C.dim
             }):Play()
         else
             track.BackgroundColor3 = state and C.accent or Color3.fromRGB(45, 45, 55)
-            knob.Position = state and UDim2.new(1, -14, 0.5, -6) or UDim2.new(0, 2, 0.5, -6)
+            knob.Position = state and UDim2.new(1, -12, 0.5, -5) or UDim2.new(0, 2, 0.5, -5)
             knob.BackgroundColor3 = state and Color3.fromRGB(255,255,255) or C.dim
         end
     end
@@ -388,26 +382,26 @@ end
 
 local function slider(parent, label, min, max, init, cb)
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, 0, 0, 42)
+    row.Size = UDim2.new(1, 0, 0, 40)
     row.BackgroundColor3 = C.item
     row.BorderSizePixel = 0
     row.Parent = parent
     Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
 
     local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, -70, 0, 16); lbl.Position = UDim2.new(0, 10, 0, 4)
+    lbl.Size = UDim2.new(1, -60, 0, 16); lbl.Position = UDim2.new(0, 10, 0, 4)
     lbl.BackgroundTransparency = 1; lbl.Text = label; lbl.TextColor3 = C.text
-    lbl.Font = Enum.Font.GothamMedium; lbl.TextSize = 12; lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Font = Enum.Font.GothamMedium; lbl.TextSize = 11; lbl.TextXAlignment = Enum.TextXAlignment.Left
     lbl.Parent = row
 
     local val = Instance.new("TextLabel")
-    val.Size = UDim2.new(0, 60, 0, 16); val.Position = UDim2.new(1, -70, 0, 4)
+    val.Size = UDim2.new(0, 50, 0, 16); val.Position = UDim2.new(1, -60, 0, 4)
     val.BackgroundTransparency = 1; val.Text = tostring(init); val.TextColor3 = C.accent
-    val.Font = Enum.Font.GothamBold; val.TextSize = 12; val.TextXAlignment = Enum.TextXAlignment.Right
+    val.Font = Enum.Font.GothamBold; val.TextSize = 11; val.TextXAlignment = Enum.TextXAlignment.Right
     val.Parent = row
 
     local bar = Instance.new("Frame")
-    bar.Size = UDim2.new(1, -20, 0, 6); bar.Position = UDim2.new(0, 10, 0, 28)
+    bar.Size = UDim2.new(1, -20, 0, 5); bar.Position = UDim2.new(0, 10, 0, 26)
     bar.BackgroundColor3 = Color3.fromRGB(45, 45, 55); bar.BorderSizePixel = 0; bar.Active = false
     bar.Parent = row
     Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
@@ -419,13 +413,13 @@ local function slider(parent, label, min, max, init, cb)
     Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
 
     local knob = Instance.new("Frame")
-    knob.Size = UDim2.new(0, 12, 0, 12); knob.Position = UDim2.new(init_pos, -6, 0.5, -6)
+    knob.Size = UDim2.new(0, 10, 0, 10); knob.Position = UDim2.new(init_pos, -5, 0.5, -5)
     knob.BackgroundColor3 = Color3.fromRGB(255,255,255); knob.BorderSizePixel = 0
     knob.Active = false; knob.ZIndex = 3; knob.Parent = bar
     Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
 
     local hit = Instance.new("TextButton")
-    hit.Size = UDim2.new(1, -12, 0, 24); hit.Position = UDim2.new(0, 6, 0, 16)
+    hit.Size = UDim2.new(1, -12, 0, 24); hit.Position = UDim2.new(0, 6, 0, 14)
     hit.BackgroundTransparency = 1; hit.Text = ""; hit.ZIndex = 5; hit.Parent = row
 
     local scroll_parent = parent
@@ -435,7 +429,7 @@ local function slider(parent, label, min, max, init, cb)
     local function set_value(v)
         v = math.clamp(math.floor(v + 0.5), min, max)
         local pos = (v - min) / (max - min)
-        fill.Size = UDim2.new(pos, 0, 1, 0); knob.Position = UDim2.new(pos, -6, 0.5, -6); val.Text = tostring(v)
+        fill.Size = UDim2.new(pos, 0, 1, 0); knob.Position = UDim2.new(pos, -5, 0.5, -5); val.Text = tostring(v)
         if cb then cb(v) end
     end
     local function update(input)
@@ -469,19 +463,19 @@ end
 
 local function cycle(parent, label, opts, idx, cb)
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, 0, 0, 32); row.BackgroundColor3 = C.item; row.BorderSizePixel = 0; row.Parent = parent
+    row.Size = UDim2.new(1, 0, 0, 30); row.BackgroundColor3 = C.item; row.BorderSizePixel = 0; row.Parent = parent
     Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
 
     local l = Instance.new("TextLabel")
     l.Size = UDim2.new(1, -100, 1, 0); l.Position = UDim2.new(0, 10, 0, 0)
     l.BackgroundTransparency = 1; l.Text = label; l.TextColor3 = C.text
-    l.Font = Enum.Font.GothamMedium; l.TextSize = 12; l.TextXAlignment = Enum.TextXAlignment.Left
+    l.Font = Enum.Font.GothamMedium; l.TextSize = 11; l.TextXAlignment = Enum.TextXAlignment.Left
     l.Parent = row
 
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(0, 90, 0, 24); b.Position = UDim2.new(1, -98, 0.5, -12)
+    b.Size = UDim2.new(0, 85, 0, 22); b.Position = UDim2.new(1, -95, 0.5, -11)
     b.BackgroundColor3 = Color3.fromRGB(45, 45, 55); b.BorderSizePixel = 0
-    b.Text = opts[idx]; b.TextColor3 = C.text; b.Font = Enum.Font.GothamBold; b.TextSize = 11
+    b.Text = opts[idx]; b.TextColor3 = C.text; b.Font = Enum.Font.GothamBold; b.TextSize = 10
     b.Parent = row
     Instance.new("UICorner", b).CornerRadius = UDim.new(0, 4)
 
@@ -493,8 +487,8 @@ end
 
 local function button(parent, label, cb)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, 0, 0, 32); b.BackgroundColor3 = C.accent2; b.BorderSizePixel = 0
-    b.Text = label; b.TextColor3 = Color3.fromRGB(255,255,255); b.Font = Enum.Font.GothamBold; b.TextSize = 12
+    b.Size = UDim2.new(1, 0, 0, 30); b.BackgroundColor3 = C.accent2; b.BorderSizePixel = 0
+    b.Text = label; b.TextColor3 = Color3.fromRGB(255,255,255); b.Font = Enum.Font.GothamBold; b.TextSize = 11
     b.Parent = parent
     Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
     
@@ -519,7 +513,6 @@ local function is_visible(part)
     return ok and result == nil
 end
 
--- ===================== AIMBOT CORRIGIDO =====================
 local function get_aim_target()
     local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     local best, best_d = nil, Config.aimbot.fov
@@ -556,10 +549,8 @@ local function aim_step()
     local t = Config.aimbot.smooth / 100
     local alpha = math.max(0.1, (1 - t) * (1 - t))
     
-    -- NÃO MUDA CameraType. Apenas aplica o CFrame no final do frame.
     Camera.CFrame = Camera.CFrame:Lerp(desired, alpha)
 
-    -- Trava o boneco (sem quebrar a movimentação do jogador)
     if Config.aimbot.lock_char and LocalPlayer.Character then
         local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
         if hrp then
@@ -570,14 +561,12 @@ local function aim_step()
                 char_gyro.D = 500
                 char_gyro.Parent = hrp
             end
-            -- Rotaciona somente no eixo Y para não inclinar o cara
             local target_dir = Vector3.new(target.Position.X, hrp.Position.Y, target.Position.Z)
             char_gyro.CFrame = CFrame.lookAt(hrp.Position, target_dir)
         end
     end
 end
 
--- Roda DEPOIS que a câmera do Roblox é atualizada
 RunService:BindToRenderStep("StormAimbot", Enum.RenderPriority.Camera.Value + 1, aim_step)
 
 local fov_circle
@@ -588,7 +577,8 @@ pcall(function()
 end)
 RunService.RenderStepped:Connect(function()
     if fov_circle then
-        fov_circle.Visible = Config.aimbot.show_fov
+        -- Só mostra o círculo se o menu estiver fechado/minimizado
+        fov_circle.Visible = Config.aimbot.show_fov and not Main.Visible
         fov_circle.Radius = Config.aimbot.fov
         fov_circle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     end
@@ -764,14 +754,10 @@ button(exp_page, "TP pro jogador mais próximo", tp_nearest)
 section(exp_page, "Durabilidade")
 toggle(exp_page, "God mode", false, set_god)
 
--- Inicializa
 switch_tab("Aimbot")
 
--- Animação de Fundo (Loop)
 local t = 0
 RunService.RenderStepped:Connect(function()
     t = t + 0.015
-    local offsetX = math.sin(t) * 0.5
-    local offsetY = math.cos(t) * 0.5
-    bgGradient.Offset = Vector2.new(offsetX, offsetY)
+    bgGradient.Offset = Vector2.new(math.sin(t) * 0.5, math.cos(t) * 0.5)
 end)
