@@ -1,4 +1,4 @@
--- language: Lua, file: storm_cheats_v17.lua, target: Delta Executor (mobile), Roblox
+-- language: Lua, file: storm_cheats_v18.lua, target: Delta Executor (mobile), Roblox
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -13,8 +13,8 @@ local IS_MOBILE = UserInputService.TouchEnabled and not UserInputService.Keyboar
 local Config = {
     aimbot = {
         enabled = false, fov = 150, smooth = 25, team_check = true, part = "Head", wall_check = true, show_fov = true, lock_char = true,
-        -- NOVO: Aim Magnet
-        magnet = false, magnet_fov = 250, 
+        -- SILENT AIM
+        silent = false, silent_fov = 250, 
     },
     esp = {
         enabled = false, box = true, name = true, hp = true, dist = true, line = false, team_check = true,
@@ -31,14 +31,14 @@ local spin_conn = nil
 local spin_angle = 0
 local ghost_model = nil
 local last_cam = Camera.CFrame
-local magnet_target = nil -- Variável que o hook vai ler
+local silent_target = nil
 
 local C = {
     bg        = Color3.fromRGB(14, 14, 18),
     panel     = Color3.fromRGB(22, 22, 30),
     item      = Color3.fromRGB(32, 32, 42),
     accent    = Color3.fromRGB(0, 200, 255), -- Azul (Aimbot)
-    magnet    = Color3.fromRGB(255, 0, 150), -- Rosa (Magnet)
+    silent    = Color3.fromRGB(255, 0, 150), -- Rosa (Silent Aim)
     accent2   = Color3.fromRGB(147, 51, 234),
     text      = Color3.fromRGB(245, 245, 250),
     dim       = Color3.fromRGB(140, 140, 155),
@@ -491,7 +491,6 @@ local function is_visible(part)
     return ok and result == nil
 end
 
--- Aimbot Tradicional
 local function get_aim_target()
     local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     local best, best_d = nil, Config.aimbot.fov
@@ -546,11 +545,10 @@ local function aim_step()
 end
 RunService:BindToRenderStep("StormAimbot", Enum.RenderPriority.Camera.Value + 1, aim_step)
 
--- ===================== AIM MAGNET (MAGIC BULLET) =====================
--- Alvo do Magnet calculado fora do hook para evitar crash
-local function get_magnet_target()
+-- ===================== SILENT AIM =====================
+local function get_silent_target()
     local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
-    local best, best_d = nil, Config.aimbot.magnet_fov
+    local best, best_d = nil, Config.aimbot.silent_fov
     for _, p in ipairs(Players:GetPlayers()) do
         if p == LocalPlayer then continue end
         if Config.aimbot.team_check and p.Team == LocalPlayer.Team and p.Team ~= nil then continue end
@@ -564,7 +562,7 @@ local function get_magnet_target()
         local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
         if d >= best_d then continue end
         
-        -- Ignora paredes por padrão (o objetivo é acertar atrás dela)
+        -- Ignora paredes
         best_d = d
         best = part
     end
@@ -572,14 +570,13 @@ local function get_magnet_target()
 end
 
 RunService.RenderStepped:Connect(function()
-    if Config.aimbot.magnet then
-        magnet_target = get_magnet_target()
+    if Config.aimbot.silent then
+        silent_target = get_silent_target()
     else
-        magnet_target = nil
+        silent_target = nil
     end
 end)
 
--- Hook do Namecall (Magic Bullet)
 local mt = getrawmetatable(game)
 local old_nc = mt.__namecall
 if not getgenv().StormOldNameCall then getgenv().StormOldNameCall = old_nc end
@@ -588,13 +585,12 @@ pcall(setreadonly, mt, false)
 mt.__namecall = newcclosure(function(self, ...)
     local method = getnamecallmethod()
     
-    if method == "Raycast" and Config.aimbot.magnet and magnet_target and not bypass_hook then
+    if method == "Raycast" and Config.aimbot.silent and silent_target and not bypass_hook then
         if checkcaller and checkcaller() then return old_nc(self, ...) end
         
         local args = {...}
         if typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
-            -- Substitui a direção do tiro para o alvo do Magnet
-            args[2] = (magnet_target.Position - args[1]).Unit * args[2].Magnitude
+            args[2] = (silent_target.Position - args[1]).Unit * args[2].Magnitude
             return old_nc(self, table.unpack(args))
         end
     end
@@ -603,15 +599,15 @@ end)
 pcall(setreadonly, mt, true)
 
 -- FOV Circles
-local fov_circle, magnet_circle
+local fov_circle, silent_circle
 pcall(function()
     fov_circle = track_drawing(Drawing.new("Circle"))
     fov_circle.Thickness = 1.5; fov_circle.NumSides = 72; fov_circle.Radius = Config.aimbot.fov
     fov_circle.Color = C.accent; fov_circle.Filled = false; fov_circle.Transparency = 0.6; fov_circle.Visible = false
 
-    magnet_circle = track_drawing(Drawing.new("Circle"))
-    magnet_circle.Thickness = 1.5; magnet_circle.NumSides = 72; magnet_circle.Radius = Config.aimbot.magnet_fov
-    magnet_circle.Color = C.magnet; magnet_circle.Filled = false; magnet_circle.Transparency = 0.6; magnet_circle.Visible = false
+    silent_circle = track_drawing(Drawing.new("Circle"))
+    silent_circle.Thickness = 1.5; silent_circle.NumSides = 72; silent_circle.Radius = Config.aimbot.silent_fov
+    silent_circle.Color = C.silent; silent_circle.Filled = false; silent_circle.Transparency = 0.6; silent_circle.Visible = false
 end)
 
 RunService.RenderStepped:Connect(function()
@@ -620,10 +616,10 @@ RunService.RenderStepped:Connect(function()
         fov_circle.Radius = Config.aimbot.fov
         fov_circle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     end
-    if magnet_circle then
-        magnet_circle.Visible = Config.aimbot.show_fov and Config.aimbot.magnet and not Main.Visible
-        magnet_circle.Radius = Config.aimbot.magnet_fov
-        magnet_circle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+    if silent_circle then
+        silent_circle.Visible = Config.aimbot.show_fov and Config.aimbot.silent and not Main.Visible
+        silent_circle.Radius = Config.aimbot.silent_fov
+        silent_circle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     end
 end)
 
@@ -853,10 +849,16 @@ LocalPlayer.CharacterAdded:Connect(function() task.wait(1); apply_speed(Config.e
 -- ===================== PÁGINAS =====================
 local function build_aim_page()
     local aim_page = add_tab("Aimbot", "Aimbot")
+    
     section(aim_page, "Geral")
     toggle(aim_page, "Ativar Aimbot", false, function(v) Config.aimbot.enabled = v end)
     
-    section(aim_page, "Mira")
+    -- SILENT AIM MOVIDO PRA CIMA
+    section(aim_page, "Silent Aim (Magic Bullet)")
+    toggle(aim_page, "Ativar Silent Aim", false, function(v) Config.aimbot.silent = v end)
+    slider(aim_page, "Silent FOV (px)", 50, 600, Config.aimbot.silent_fov, function(v) Config.aimbot.silent_fov = v end)
+    
+    section(aim_page, "Mira (Aimbot)")
     slider(aim_page, "FOV (px)", 20, 500, Config.aimbot.fov, function(v) Config.aimbot.fov = v end)
     slider(aim_page, "Suavização", 0, 100, Config.aimbot.smooth, function(v) Config.aimbot.smooth = v end)
     cycle(aim_page, "Parte alvo", { "Head", "Torso", "HumanoidRootPart" }, 1, function(v) Config.aimbot.part = v end)
@@ -866,11 +868,6 @@ local function build_aim_page()
     toggle(aim_page, "Wall check", true, function(v) Config.aimbot.wall_check = v end)
     toggle(aim_page, "Travar Personagem", true, function(v) Config.aimbot.lock_char = v end)
     toggle(aim_page, "Mostrar FOV", true, function(v) Config.aimbot.show_fov = v end)
-    
-    -- AIM MAGNET
-    section(aim_page, "Aim Magnet (Puxa o Tiro)")
-    toggle(aim_page, "Ativar Magnet", false, function(v) Config.aimbot.magnet = v end)
-    slider(aim_page, "Magnet FOV (px)", 50, 600, Config.aimbot.magnet_fov, function(v) Config.aimbot.magnet_fov = v end)
 end
 
 local function build_esp_page()
