@@ -1,10 +1,9 @@
--- language: Lua, file: storm_cheats_v11.lua, target: Delta Executor (mobile), Roblox
+-- language: Lua, file: storm_cheats_v14.lua, target: Delta Executor (mobile), Roblox
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
-local TweenService = game:GetService("TweenService")
 
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
@@ -16,11 +15,19 @@ local Config = {
         enabled = false, fov = 150, smooth = 25, team_check = true, part = "Head", wall_check = true, show_fov = true, lock_char = true,
     },
     esp = {
-        enabled = false, box = true, name = true, info = true, team_check = true,
+        enabled = false, 
+        box = true, 
+        name = true, 
+        hp = true, 
+        dist = true, 
+        line = false, -- Alterado de esp_line pra line
+        team_check = true,
     },
     exploits = {
         speed = 16, jump = 50,
         spin = false, spin_speed = 15,
+        ghost = false,
+        no_recoil = false,
     },
 }
 
@@ -29,14 +36,15 @@ local bypass_hook = false
 local char_gyro = nil
 local spin_conn = nil
 local spin_angle = 0
+local ghost_model = nil
+local last_cam = Camera.CFrame
 
--- Cores Premium
 local C = {
-    bg        = Color3.fromRGB(14, 14, 18), -- Fundo muito escuro
-    panel     = Color3.fromRGB(22, 22, 30), -- Painel lateral
-    item      = Color3.fromRGB(32, 32, 42), -- Item normal
-    accent    = Color3.fromRGB(0, 200, 255), -- Ciano brilhante
-    accent2   = Color3.fromRGB(147, 51, 234), -- Roxo neon
+    bg        = Color3.fromRGB(14, 14, 18),
+    panel     = Color3.fromRGB(22, 22, 30),
+    item      = Color3.fromRGB(32, 32, 42),
+    accent    = Color3.fromRGB(0, 200, 255),
+    accent2   = Color3.fromRGB(147, 51, 234),
     text      = Color3.fromRGB(245, 245, 250),
     dim       = Color3.fromRGB(140, 140, 155),
 }
@@ -76,7 +84,6 @@ Main.ClipsDescendants = true
 Main.Parent = ScreenGui
 Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 8)
 
--- Sombra (Efeito Premium)
 local shadow = Instance.new("ImageLabel")
 shadow.Name = "Shadow"
 shadow.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -91,7 +98,6 @@ shadow.SliceCenter = Rect.new(10, 10, 118, 118)
 shadow.ZIndex = -1
 shadow.Parent = Main
 
--- Gradiente Estático de Fundo
 local bgFrame = Instance.new("Frame", Main)
 bgFrame.Size = UDim2.new(1, 0, 1, 0)
 bgFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -99,7 +105,7 @@ bgFrame.ZIndex = 0
 local bgGradient = Instance.new("UIGradient", bgFrame)
 bgGradient.Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0, C.bg),
-    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(30, 20, 45)), -- Tom roxo escuro
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(30, 20, 45)),
     ColorSequenceKeypoint.new(1, C.bg)
 })
 bgGradient.Rotation = 45
@@ -224,9 +230,7 @@ Content.Parent = Main
 local Pages, TabBtns = {}, {}
 
 local function switch_tab(name)
-    for n, p in pairs(Pages) do
-        p.Visible = (n == name)
-    end
+    for n, p in pairs(Pages) do p.Visible = (n == name) end
     for n, b in pairs(TabBtns) do
         local active = (n == name)
         b.BackgroundColor3 = active and C.item or Color3.fromRGB(25, 25, 32)
@@ -554,14 +558,26 @@ end)
 local function create_esp(player)
     if player == LocalPlayer or ESP[player] then return end
     local d = {}
+    
+    -- Caixa
     d.box = track_drawing(Drawing.new("Square"))
     d.box.Thickness = 1; d.box.Filled = false; d.box.Transparency = 1; d.box.Color = C.accent; d.box.Visible = false
 
+    -- Nome
     d.name = track_drawing(Drawing.new("Text"))
     d.name.Size = 13; d.name.Center = true; d.name.Outline = true; d.name.Color = Color3.fromRGB(255, 255, 255); d.name.Visible = false
 
-    d.info = track_drawing(Drawing.new("Text"))
-    d.info.Size = 11; d.info.Center = true; d.info.Outline = true; d.info.Color = C.accent; d.info.Visible = false
+    -- Vida (HP)
+    d.hp = track_drawing(Drawing.new("Text"))
+    d.hp.Size = 11; d.hp.Center = true; d.hp.Outline = true; d.hp.Color = Color3.fromRGB(0, 255, 100); d.hp.Visible = false
+
+    -- Distância
+    d.dist = track_drawing(Drawing.new("Text"))
+    d.dist.Size = 11; d.dist.Center = true; d.dist.Outline = true; d.dist.Color = C.dim; d.dist.Visible = false
+
+    -- Line (Linha)
+    d.line = track_drawing(Drawing.new("Line"))
+    d.line.Thickness = 1; d.line.Color = C.accent; d.line.Transparency = 0.8; d.line.Visible = false
 
     ESP[player] = d
 end
@@ -574,7 +590,9 @@ end
 
 local function update_esp()
     if not Config.esp.enabled then
-        for _, d in pairs(ESP) do d.box.Visible = false; d.name.Visible = false; d.info.Visible = false end
+        for _, d in pairs(ESP) do 
+            d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false 
+        end
         return
     end
     for player, d in pairs(ESP) do
@@ -582,32 +600,57 @@ local function update_esp()
         local hum = ch and ch:FindFirstChildOfClass("Humanoid")
         local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
         if not ch or not hum or not hrp or hum.Health <= 0 then
-            d.box.Visible = false; d.name.Visible = false; d.info.Visible = false; continue
+            d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false; continue
         end
         local team_ok = not (Config.esp.team_check and player.Team ~= nil and player.Team == LocalPlayer.Team)
         if not team_ok then
-            d.box.Visible = false; d.name.Visible = false; d.info.Visible = false; continue
+            d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false; continue
         end
+        
         local head = ch:FindFirstChild("Head") or hrp
         local head_pos, on_screen = Camera:WorldToViewportPoint(head.Position)
         if not on_screen then
-            d.box.Visible = false; d.name.Visible = false; d.info.Visible = false; continue
+            d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false; continue
         end
+        
         local top = Camera:WorldToViewportPoint((head.Position + Vector3.new(0, 0.8, 0)))
         local bottom = Camera:WorldToViewportPoint((hrp.Position - Vector3.new(0, 3, 0)))
         local height = math.abs(top.Y - bottom.Y)
         local width = height * 0.55
+
+        -- Caixa
         d.box.Size = Vector2.new(width, height)
         d.box.Position = Vector2.new(head_pos.X - width / 2, top.Y)
         d.box.Visible = Config.esp.box
+
+        -- Nome
         if Config.esp.name then
-            d.name.Text = player.Name; d.name.Position = Vector2.new(head_pos.X, top.Y - 16); d.name.Visible = true
+            d.name.Text = player.Name
+            d.name.Position = Vector2.new(head_pos.X, top.Y - 16)
+            d.name.Visible = true
         else d.name.Visible = false end
-        if Config.esp.info then
+
+        -- Vida
+        if Config.esp.hp then
+            d.hp.Text = string.format("HP: %d", math.floor(hum.Health))
+            d.hp.Position = Vector2.new(head_pos.X, bottom.Y + 2)
+            d.hp.Visible = true
+        else d.hp.Visible = false end
+
+        -- Distância
+        if Config.esp.dist then
             local dist = math.floor((hrp.Position - Camera.CFrame.Position).Magnitude)
-            d.info.Text = string.format("HP %d · %dm", math.floor(hum.Health), dist)
-            d.info.Position = Vector2.new(head_pos.X, bottom.Y + 2); d.info.Visible = true
-        else d.info.Visible = false end
+            d.dist.Text = string.format("[%dm]", dist)
+            d.dist.Position = Vector2.new(head_pos.X, bottom.Y + 14)
+            d.dist.Visible = true
+        else d.dist.Visible = false end
+
+        -- Line (Linha)
+        if Config.esp.line then
+            d.line.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+            d.line.To = Vector2.new(head_pos.X, head_pos.Y)
+            d.line.Visible = true
+        else d.line.Visible = false end
     end
 end
 RunService.RenderStepped:Connect(update_esp)
@@ -616,7 +659,7 @@ Players.PlayerAdded:Connect(function(p) p.CharacterAdded:Connect(function() task
 for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer and Config.esp.enabled then create_esp(p) end end
 Players.PlayerRemoving:Connect(remove_esp)
 
--- ===================== EXPLOITS E SPINBOT =====================
+-- ===================== EXPLOITS E UTILS =====================
 local function get_char() local c = LocalPlayer.Character; return c, c and c:FindFirstChildOfClass("Humanoid"), c and c:FindFirstChild("HumanoidRootPart") end
 local function apply_speed(v) Config.exploits.speed = v; local _, h = get_char(); if h then h.WalkSpeed = v end end
 local function apply_jump(v) Config.exploits.jump = v; local _, h = get_char(); if h then h.UseJumpPower = true; h.JumpPower = v end end
@@ -692,15 +735,59 @@ local function start_spin()
         end
     end)
 end
+local function set_spin(on) Config.exploits.spin = on; if on then start_spin() else if spin_conn then spin_conn:Disconnect(); spin_conn = nil end end end
 
-local function set_spin(on)
-    Config.exploits.spin = on
-    if on then start_spin() else if spin_conn then spin_conn:Disconnect(); spin_conn = nil end end
+local function toggle_ghost(on)
+    Config.exploits.ghost = on
+    local char = LocalPlayer.Character
+    if not char then return end
+    if on then
+        if ghost_model then ghost_model:Destroy() end
+        ghost_model = char:Clone()
+        ghost_model.Name = "StormGhost"
+        for _, v in pairs(ghost_model:GetDescendants()) do
+            if v:IsA("BasePart") then
+                v.Anchored = true
+                v.CanCollide = false
+                v.Transparency = 0.3
+            elseif v:IsA("Script") or v:IsA("LocalScript") then
+                v:Destroy()
+            end
+        end
+        ghost_model.Parent = Workspace
+        for _, v in pairs(char:GetDescendants()) do
+            if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
+                v.Transparency = 1
+            elseif v:IsA("Decal") then
+                v.Transparency = 1
+            end
+        end
+    else
+        if ghost_model then ghost_model:Destroy() ghost_model = nil end
+        for _, v in pairs(char:GetDescendants()) do
+            if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
+                v.Transparency = 0
+            elseif v:IsA("Decal") then
+                v.Transparency = 0
+            end
+        end
+    end
 end
 
-LocalPlayer.CharacterAdded:Connect(function() task.wait(1); apply_speed(Config.exploits.speed); apply_jump(Config.exploits.jump) end)
+RunService.RenderStepped:Connect(function()
+    if not Config.exploits.no_recoil or Config.aimbot.enabled then return end
+    local is_firing = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) 
+        or UserInputService:IsMouseButtonPressed(Enum.UserInputType.Touch)
+    if is_firing then
+        Camera.CFrame = last_cam
+    else
+        last_cam = Camera.CFrame
+    end
+end)
 
--- ===================== PÁGINAS (COM PROTEÇÃO) =====================
+LocalPlayer.CharacterAdded:Connect(function() task.wait(1); apply_speed(Config.exploits.speed); apply_jump(Config.exploits.jump); if Config.exploits.ghost then toggle_ghost(true) end end)
+
+-- ===================== PÁGINAS =====================
 local function build_aim_page()
     local aim_page = add_tab("Aimbot", "Aimbot")
     section(aim_page, "Geral")
@@ -725,10 +812,13 @@ local function build_esp_page()
         else for player in pairs(ESP) do remove_esp(player) end end
     end)
     toggle(esp_page, "Checar time", true, function(v) Config.esp.team_check = v end)
+    
     section(esp_page, "Elementos")
     toggle(esp_page, "Caixa", true, function(v) Config.esp.box = v end)
     toggle(esp_page, "Nome", true, function(v) Config.esp.name = v end)
-    toggle(esp_page, "HP + Distância", true, function(v) Config.esp.info = v end)
+    toggle(esp_page, "Vida (HP)", true, function(v) Config.esp.hp = v end)
+    toggle(esp_page, "Distância", true, function(v) Config.esp.dist = v end)
+    toggle(esp_page, "Line", false, function(v) Config.esp.line = v end)
 end
 
 local function build_exp_page()
@@ -739,11 +829,16 @@ local function build_exp_page()
     toggle(exp_page, "Fly", false, function(v) if v then start_fly() else stop_fly() end end)
     toggle(exp_page, "Noclip", false, set_noclip)
     toggle(exp_page, "Pulo infinito", false, set_infinite_jump)
+    
     section(exp_page, "Combate")
     toggle(exp_page, "Spinbot", false, set_spin)
     slider(exp_page, "Spin Speed", 5, 100, Config.exploits.spin_speed, function(v) Config.exploits.spin_speed = v end)
+    toggle(exp_page, "No Recoil (Sem Recuo)", false, function(v) Config.exploits.no_recoil = v end)
+    toggle(exp_page, "Ghost (Boneco Falso)", false, toggle_ghost)
+    
     section(exp_page, "Ações")
     button(exp_page, "TP pro jogador mais próximo", tp_nearest)
+    
     section(exp_page, "Durabilidade")
     toggle(exp_page, "God mode", false, set_god)
 end
