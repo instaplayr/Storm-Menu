@@ -1,5 +1,5 @@
--- language: Lua, file: storm_cheats_v19_2.lua, target: Delta Executor (mobile), Roblox
--- === PARTE 1: CONFIG, UI BASE E ELEMENTOS ===
+-- language: Lua
+-- === PARTE 1: CONFIG E UI BASE ===
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -244,9 +244,6 @@ local function switch_tab(name)
         local active = (n == name)
         b.BackgroundColor3 = active and C.item or Color3.fromRGB(25, 25, 32)
         b.TextColor3 = active and C.text or C.dim
-        if b:FindFirstChild("UIStroke") then
-            b.UIStroke.Transparency = active and 0 or 1
-        end
     end
 end
 
@@ -264,11 +261,6 @@ local function add_tab(name, label)
     b.Parent = TabsPane
     Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
     Instance.new("UIPadding", b).PaddingLeft = UDim.new(0, 10)
-
-    local stroke = Instance.new("UIStroke", b)
-    stroke.Color = C.accent
-    stroke.Thickness = 1
-    stroke.Transparency = 1
 
     TabBtns[name] = b
 
@@ -475,7 +467,8 @@ local function button(parent, label, cb)
     b.MouseButton1Click:Connect(function()
         if cb then cb() end
     end)
-end-- language: Lua
+end
+-- language: Lua
 -- === PARTE 2: AIMBOT, SILENT AIM E HOOKS ===
 
 local function is_visible(part)
@@ -497,20 +490,29 @@ local function get_aim_target()
     local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     local best, best_d = nil, Config.aimbot.fov
     for _, p in ipairs(Players:GetPlayers()) do
-        if p == LocalPlayer then continue end
-        if Config.aimbot.team_check and p.Team == LocalPlayer.Team and p.Team ~= nil then continue end
-        local ch = p.Character
-        if not ch then continue end
-        local hum = ch:FindFirstChildOfClass("Humanoid")
-        local part = ch:FindFirstChild(Config.aimbot.part) or ch:FindFirstChild("HumanoidRootPart")
-        if not part or not hum or hum.Health <= 0 then continue end
-        local sp, on = Camera:WorldToViewportPoint(part.Position)
-        if not on then continue end
-        local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
-        if d >= best_d then continue end
-        if Config.aimbot.wall_check and not is_visible(part) then continue end
-        best_d = d
-        best = part
+        local skip = false
+        if p == LocalPlayer then skip = true end
+        if Config.aimbot.team_check and p.Team == LocalPlayer.Team and p.Team ~= nil then skip = true end
+        
+        if not skip then
+            local ch = p.Character
+            if ch then
+                local hum = ch:FindFirstChildOfClass("Humanoid")
+                local part = ch:FindFirstChild(Config.aimbot.part) or ch:FindFirstChild("HumanoidRootPart")
+                if part and hum and hum.Health > 0 then
+                    local sp, on = Camera:WorldToViewportPoint(part.Position)
+                    if on then
+                        local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
+                        if d < best_d then
+                            if not (Config.aimbot.wall_check and not is_visible(part)) then
+                                best_d = d
+                                best = part
+                            end
+                        end
+                    end
+                end
+            end
+        end
     end
     return best
 end
@@ -551,19 +553,27 @@ local function get_silent_target()
     local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     local best, best_d = nil, Config.aimbot.silent_fov
     for _, p in ipairs(Players:GetPlayers()) do
-        if p == LocalPlayer then continue end
-        if Config.aimbot.team_check and p.Team == LocalPlayer.Team and p.Team ~= nil then continue end
-        local ch = p.Character
-        if not ch then continue end
-        local hum = ch:FindFirstChildOfClass("Humanoid")
-        local part = ch:FindFirstChild(Config.aimbot.part) or ch:FindFirstChild("HumanoidRootPart")
-        if not part or not hum or hum.Health <= 0 then continue end
-        local sp, on = Camera:WorldToViewportPoint(part.Position)
-        if not on then continue end
-        local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
-        if d >= best_d then continue end
-        best_d = d
-        best = part
+        local skip = false
+        if p == LocalPlayer then skip = true end
+        if Config.aimbot.team_check and p.Team == LocalPlayer.Team and p.Team ~= nil then skip = true end
+        
+        if not skip then
+            local ch = p.Character
+            if ch then
+                local hum = ch:FindFirstChildOfClass("Humanoid")
+                local part = ch:FindFirstChild(Config.aimbot.part) or ch:FindFirstChild("HumanoidRootPart")
+                if part and hum and hum.Health > 0 then
+                    local sp, on = Camera:WorldToViewportPoint(part.Position)
+                    if on then
+                        local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
+                        if d < best_d then
+                            best_d = d
+                            best = part
+                        end
+                    end
+                end
+            end
+        end
     end
     return best
 end
@@ -576,54 +586,57 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
-local mt = getrawmetatable(game)
-local old_nc = mt.__namecall
-if not getgenv().StormOldNameCall then getgenv().StormOldNameCall = old_nc end
-pcall(setreadonly, mt, false)
+-- Hook Master (Blindado com pcall pra n crashar se o Delta bloquear)
+pcall(function()
+    local mt = getrawmetatable(game)
+    local old_nc = mt.__namecall
+    if not getgenv().StormOldNameCall then getgenv().StormOldNameCall = old_nc end
+    setreadonly(mt, false)
 
-mt.__namecall = newcclosure(function(self, ...)
-    local method = getnamecallmethod()
-    
-    if method == "Raycast" and Config.aimbot.silent and silent_target and not bypass_hook then
-        if checkcaller and checkcaller() then return old_nc(self, ...) end
-        local args = {...}
-        if typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
-            args[2] = (silent_target.Position - args[1]).Unit * args[2].Magnitude
-            return old_nc(self, table.unpack(args))
-        end
-    end
-
-    if method == "Raycast" and Config.exploits.bullet_noclip and not bypass_hook then
-        if checkcaller and checkcaller() then return old_nc(self, ...) end
-        local args = {...}
-        if typeof(args[3]) == "RaycastParams" then
-            local new_params = RaycastParams.new()
-            new_params.FilterType = Enum.RaycastFilterType.Exclude
-            new_params.FilterDescendantsInstances = {Workspace} 
-            new_params.IgnoreWater = true
-            args[3] = new_params
-            return old_nc(self, table.unpack(args))
-        end
-    end
-    
-    if method == "FireServer" and Config.exploits.rapid_fire then
-        if checkcaller and checkcaller() then return old_nc(self, ...) end
-        if self:IsA("Tool") then
-            local n = self.Name:lower()
-            if n:find("gun") or n:find("m9") or n:find("pistol") then
-                task.spawn(function()
-                    for i = 1, 3 do
-                        old_nc(self, ...)
-                    end
-                end)
-                return 
+    mt.__namecall = newcclosure(function(self, ...)
+        local method = getnamecallmethod()
+        
+        if method == "Raycast" and Config.aimbot.silent and silent_target and not bypass_hook then
+            if checkcaller and checkcaller() then return old_nc(self, ...) end
+            local args = {...}
+            if typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
+                args[2] = (silent_target.Position - args[1]).Unit * args[2].Magnitude
+                return old_nc(self, table.unpack(args))
             end
         end
-    end
 
-    return old_nc(self, ...)
+        if method == "Raycast" and Config.exploits.bullet_noclip and not bypass_hook then
+            if checkcaller and checkcaller() then return old_nc(self, ...) end
+            local args = {...}
+            if typeof(args[3]) == "RaycastParams" then
+                local new_params = RaycastParams.new()
+                new_params.FilterType = Enum.RaycastFilterType.Exclude
+                new_params.FilterDescendantsInstances = {Workspace} 
+                new_params.IgnoreWater = true
+                args[3] = new_params
+                return old_nc(self, table.unpack(args))
+            end
+        end
+        
+        if method == "FireServer" and Config.exploits.rapid_fire then
+            if checkcaller and checkcaller() then return old_nc(self, ...) end
+            if self:IsA("Tool") then
+                local n = self.Name:lower()
+                if n:find("gun") or n:find("m9") or n:find("pistol") then
+                    task.spawn(function()
+                        for i = 1, 3 do
+                            old_nc(self, ...)
+                        end
+                    end)
+                    return 
+                end
+            end
+        end
+
+        return old_nc(self, ...)
+    end)
+    setreadonly(mt, true)
 end)
-pcall(setreadonly, mt, true)
 
 local fov_circle, silent_circle
 pcall(function()
@@ -646,8 +659,10 @@ RunService.RenderStepped:Connect(function()
         silent_circle.Visible = Config.aimbot.show_fov and Config.aimbot.silent and not Main.Visible
         silent_circle.Radius = Config.aimbot.silent_fov
         silent_circle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
-    end-- language: Lua
--- === PARTE 3: SISTEMA DE ESP (BOX, SKELETON, CHAMS, ITENS) ===
+    end
+end)
+-- language: Lua
+-- === PARTE 3: SISTEMA DE ESP ===
 
 local function create_esp(player)
     if player == LocalPlayer or ESP[player] then return end
@@ -683,7 +698,7 @@ local function create_esp(player)
     d.chams.OutlineColor = C.accent
     d.chams.OutlineTransparency = 0
     d.chams.Enabled = false
-    d.chams.Parent = gui_parent
+    d.chams.Parent = Workspace -- Colocado no Workspace pra renderizar direito
 
     ESP[player] = d
 end
@@ -764,89 +779,86 @@ local function update_esp()
             d.chams.Enabled = Config.esp.chams and ch ~= nil
         end
 
-        if not ch or not hum or not hrp or hum.Health <= 0 then
+        local skip = false
+        if not ch or not hum or not hrp or hum.Health <= 0 then skip = true end
+        if Config.esp.team_check and player.Team ~= nil and player.Team == LocalPlayer.Team then skip = true end
+
+        if skip then
             d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false; 
             if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
-            continue
-        end
-        local team_ok = not (Config.esp.team_check and player.Team ~= nil and player.Team == LocalPlayer.Team)
-        if not team_ok then
-            d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false; 
-            if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
-            continue
-        end
-        
-        local head = ch:FindFirstChild("Head") or hrp
-        local head_pos, on_screen = Camera:WorldToViewportPoint(head.Position)
-        if not on_screen then
-            d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false; 
-            if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
-            continue
-        end
-        
-        local top = Camera:WorldToViewportPoint((head.Position + Vector3.new(0, 0.8, 0)))
-        local bottom = Camera:WorldToViewportPoint((hrp.Position - Vector3.new(0, 3, 0)))
-        local height = math.abs(top.Y - bottom.Y)
-        local width = height * 0.55
-
-        d.box.Size = Vector2.new(width, height)
-        d.box.Position = Vector2.new(head_pos.X - width / 2, top.Y)
-        d.box.Visible = Config.esp.box
-
-        if Config.esp.name then
-            d.name.Text = player.Name
-            d.name.Position = Vector2.new(head_pos.X, top.Y - 16)
-            d.name.Visible = true
-        else d.name.Visible = false end
-
-        if Config.esp.hp then
-            d.hp.Text = string.format("HP: %d", math.floor(hum.Health))
-            d.hp.Position = Vector2.new(head_pos.X, bottom.Y + 2)
-            d.hp.Visible = true
-        else d.hp.Visible = false end
-
-        if Config.esp.dist then
-            local dist = math.floor((hrp.Position - Camera.CFrame.Position).Magnitude)
-            d.dist.Text = string.format("[%dm]", dist)
-            d.dist.Position = Vector2.new(head_pos.X, bottom.Y + 14)
-            d.dist.Visible = true
-        else d.dist.Visible = false end
-
-        if Config.esp.line then
-            d.line.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
-            d.line.To = Vector2.new(head_pos.X, head_pos.Y)
-            d.line.Visible = true
-        else d.line.Visible = false end
-
-        if Config.esp.skeleton then
-            local function get_pos(part_name)
-                local p = ch:FindFirstChild(part_name)
-                if p then
-                    local sp, on_s = Camera:WorldToViewportPoint(p.Position)
-                    if on_s then return Vector2.new(sp.X, sp.Y) end
-                end
-                return nil
-            end
-
-            local h = get_pos("Head")
-            local ut = get_pos("UpperTorso") or get_pos("Torso")
-            local lt = get_pos("LowerTorso")
-            local la = get_pos("LeftUpperArm") or get_pos("Left Arm")
-            local ra = get_pos("RightUpperArm") or get_pos("Right Arm")
-            local ll = get_pos("LeftUpperLeg") or get_pos("Left Leg")
-            local rl = get_pos("RightUpperLeg") or get_pos("Right Leg")
-
-            local lines = d.skel_lines
-            for _, l in pairs(lines) do l.Visible = false end
-            
-            if h and ut then lines[1].From = h; lines[1].To = ut; lines[1].Visible = true end
-            if ut and lt then lines[2].From = ut; lines[2].To = lt; lines[2].Visible = true end
-            if ut and la then lines[3].From = ut; lines[3].To = la; lines[3].Visible = true end
-            if ut and ra then lines[4].From = ut; lines[4].To = ra; lines[4].Visible = true end
-            if lt and ll then lines[5].From = lt; lines[5].To = ll; lines[5].Visible = true end
-            if lt and rl then lines[6].From = lt; lines[6].To = rl; lines[6].Visible = true end
         else
-            if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
+            local head = ch:FindFirstChild("Head") or hrp
+            local head_pos, on_screen = Camera:WorldToViewportPoint(head.Position)
+            
+            if not on_screen then
+                d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false; 
+                if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
+            else
+                local top = Camera:WorldToViewportPoint((head.Position + Vector3.new(0, 0.8, 0)))
+                local bottom = Camera:WorldToViewportPoint((hrp.Position - Vector3.new(0, 3, 0)))
+                local height = math.abs(top.Y - bottom.Y)
+                local width = height * 0.55
+
+                d.box.Size = Vector2.new(width, height)
+                d.box.Position = Vector2.new(head_pos.X - width / 2, top.Y)
+                d.box.Visible = Config.esp.box
+
+                if Config.esp.name then
+                    d.name.Text = player.Name
+                    d.name.Position = Vector2.new(head_pos.X, top.Y - 16)
+                    d.name.Visible = true
+                else d.name.Visible = false end
+
+                if Config.esp.hp then
+                    d.hp.Text = string.format("HP: %d", math.floor(hum.Health))
+                    d.hp.Position = Vector2.new(head_pos.X, bottom.Y + 2)
+                    d.hp.Visible = true
+                else d.hp.Visible = false end
+
+                if Config.esp.dist then
+                    local dist = math.floor((hrp.Position - Camera.CFrame.Position).Magnitude)
+                    d.dist.Text = string.format("[%dm]", dist)
+                    d.dist.Position = Vector2.new(head_pos.X, bottom.Y + 14)
+                    d.dist.Visible = true
+                else d.dist.Visible = false end
+
+                if Config.esp.line then
+                    d.line.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                    d.line.To = Vector2.new(head_pos.X, head_pos.Y)
+                    d.line.Visible = true
+                else d.line.Visible = false end
+
+                if Config.esp.skeleton then
+                    local function get_pos(part_name)
+                        local p = ch:FindFirstChild(part_name)
+                        if p then
+                            local sp, on_s = Camera:WorldToViewportPoint(p.Position)
+                            if on_s then return Vector2.new(sp.X, sp.Y) end
+                        end
+                        return nil
+                    end
+
+                    local h = get_pos("Head")
+                    local ut = get_pos("UpperTorso") or get_pos("Torso")
+                    local lt = get_pos("LowerTorso")
+                    local la = get_pos("LeftUpperArm") or get_pos("Left Arm")
+                    local ra = get_pos("RightUpperArm") or get_pos("Right Arm")
+                    local ll = get_pos("LeftUpperLeg") or get_pos("Left Leg")
+                    local rl = get_pos("RightUpperLeg") or get_pos("Right Leg")
+
+                    local lines = d.skel_lines
+                    for _, l in pairs(lines) do l.Visible = false end
+                    
+                    if h and ut then lines[1].From = h; lines[1].To = ut; lines[1].Visible = true end
+                    if ut and lt then lines[2].From = ut; lines[2].To = lt; lines[2].Visible = true end
+                    if ut and la then lines[3].From = ut; lines[3].To = la; lines[3].Visible = true end
+                    if ut and ra then lines[4].From = ut; lines[4].To = ra; lines[4].Visible = true end
+                    if lt and ll then lines[5].From = lt; lines[5].To = ll; lines[5].Visible = true end
+                    if lt and rl then lines[6].From = lt; lines[6].To = rl; lines[6].Visible = true end
+                else
+                    if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
+                end
+            end
         end
     end
 end
@@ -855,8 +867,8 @@ RunService.RenderStepped:Connect(update_esp)
 Players.PlayerAdded:Connect(function(p) p.CharacterAdded:Connect(function() task.wait(0.5); if Config.esp.enabled then create_esp(p) end end); if Config.esp.enabled then create_esp(p) end end)
 for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer and Config.esp.enabled then create_esp(p) end end
 Players.PlayerRemoving:Connect(remove_esp)
-end)-- language: Lua
--- === PARTE 4: EXPLOITS, UI PAGES E INICIALIZAÇÃO ===
+-- language: Lua
+-- === PARTE 4: EXPLOITS E PÁGINAS ===
 
 local function get_char() local c = LocalPlayer.Character; return c, c and c:FindFirstChildOfClass("Humanoid"), c and c:FindFirstChild("HumanoidRootPart") end
 local function apply_speed(v) Config.exploits.speed = v; local _, h = get_char(); if h then h.WalkSpeed = v end end
