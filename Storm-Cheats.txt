@@ -18,7 +18,7 @@ local Config = {
     },
     esp = {
         enabled = false, box = true, name = true, hp = true, dist = true, line = false, 
-        skeleton = false, chams = false, item_esp = false, team_check = true,
+        skeleton = false, item_esp = false, team_check = true,
     },
     exploits = {
         speed = 16, jump = 50, spin = false, spin_speed = 15, 
@@ -58,11 +58,13 @@ if getgenv().StormRuntime then
 end
 if getgenv().StormOldNameCall then
     pcall(function()
-        local mt = getrawmetatable(game)
-        if mt then
-            pcall(setreadonly, mt, false)
-            mt.__namecall = getgenv().StormOldNameCall
-            pcall(setreadonly, mt, true)
+        if getrawmetatable then
+            local mt = getrawmetatable(game)
+            if mt then
+                pcall(setreadonly, mt, false)
+                mt.__namecall = getgenv().StormOldNameCall
+                pcall(setreadonly, mt, true)
+            end
         end
     end)
     getgenv().StormOldNameCall = nil
@@ -586,56 +588,58 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- Hook Master (Blindado com pcall pra n crashar se o Delta bloquear)
+-- Hook Master (Blindado)
 pcall(function()
-    local mt = getrawmetatable(game)
-    local old_nc = mt.__namecall
-    if not getgenv().StormOldNameCall then getgenv().StormOldNameCall = old_nc end
-    setreadonly(mt, false)
+    if hookmetamethod and getrawmetatable then
+        local mt = getrawmetatable(game)
+        local old_nc = mt.__namecall
+        if not getgenv().StormOldNameCall then getgenv().StormOldNameCall = old_nc end
+        setreadonly(mt, false)
 
-    mt.__namecall = newcclosure(function(self, ...)
-        local method = getnamecallmethod()
-        
-        if method == "Raycast" and Config.aimbot.silent and silent_target and not bypass_hook then
-            if checkcaller and checkcaller() then return old_nc(self, ...) end
-            local args = {...}
-            if typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
-                args[2] = (silent_target.Position - args[1]).Unit * args[2].Magnitude
-                return old_nc(self, table.unpack(args))
-            end
-        end
-
-        if method == "Raycast" and Config.exploits.bullet_noclip and not bypass_hook then
-            if checkcaller and checkcaller() then return old_nc(self, ...) end
-            local args = {...}
-            if typeof(args[3]) == "RaycastParams" then
-                local new_params = RaycastParams.new()
-                new_params.FilterType = Enum.RaycastFilterType.Exclude
-                new_params.FilterDescendantsInstances = {Workspace} 
-                new_params.IgnoreWater = true
-                args[3] = new_params
-                return old_nc(self, table.unpack(args))
-            end
-        end
-        
-        if method == "FireServer" and Config.exploits.rapid_fire then
-            if checkcaller and checkcaller() then return old_nc(self, ...) end
-            if self:IsA("Tool") then
-                local n = self.Name:lower()
-                if n:find("gun") or n:find("m9") or n:find("pistol") then
-                    task.spawn(function()
-                        for i = 1, 3 do
-                            old_nc(self, ...)
-                        end
-                    end)
-                    return 
+        mt.__namecall = newcclosure(function(self, ...)
+            local method = getnamecallmethod()
+            
+            if method == "Raycast" and Config.aimbot.silent and silent_target and not bypass_hook then
+                if checkcaller and checkcaller() then return old_nc(self, ...) end
+                local args = {...}
+                if typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
+                    args[2] = (silent_target.Position - args[1]).Unit * args[2].Magnitude
+                    return old_nc(self, table.unpack(args))
                 end
             end
-        end
 
-        return old_nc(self, ...)
-    end)
-    setreadonly(mt, true)
+            if method == "Raycast" and Config.exploits.bullet_noclip and not bypass_hook then
+                if checkcaller and checkcaller() then return old_nc(self, ...) end
+                local args = {...}
+                if typeof(args[3]) == "RaycastParams" then
+                    local new_params = RaycastParams.new()
+                    new_params.FilterType = Enum.RaycastFilterType.Exclude
+                    new_params.FilterDescendantsInstances = {Workspace} 
+                    new_params.IgnoreWater = true
+                    args[3] = new_params
+                    return old_nc(self, table.unpack(args))
+                end
+            end
+            
+            if method == "FireServer" and Config.exploits.rapid_fire then
+                if checkcaller and checkcaller() then return old_nc(self, ...) end
+                if self:IsA("Tool") then
+                    local n = self.Name:lower()
+                    if n:find("gun") or n:find("m9") or n:find("pistol") then
+                        task.spawn(function()
+                            for i = 1, 3 do
+                                old_nc(self, ...)
+                            end
+                        end)
+                        return 
+                    end
+                end
+            end
+
+            return old_nc(self, ...)
+        end)
+        setreadonly(mt, true)
+    end
 end)
 
 local fov_circle, silent_circle
@@ -668,37 +672,29 @@ local function create_esp(player)
     if player == LocalPlayer or ESP[player] then return end
     local d = {}
     
-    d.box = track_drawing(Drawing.new("Square"))
-    d.box.Thickness = 1; d.box.Filled = false; d.box.Transparency = 1; d.box.Color = C.accent; d.box.Visible = false
+    pcall(function()
+        d.box = track_drawing(Drawing.new("Square"))
+        d.box.Thickness = 1; d.box.Filled = false; d.box.Transparency = 1; d.box.Color = C.accent; d.box.Visible = false
 
-    d.name = track_drawing(Drawing.new("Text"))
-    d.name.Size = 13; d.name.Center = true; d.name.Outline = true; d.name.Color = Color3.fromRGB(255, 255, 255); d.name.Visible = false
+        d.name = track_drawing(Drawing.new("Text"))
+        d.name.Size = 13; d.name.Center = true; d.name.Outline = true; d.name.Color = Color3.fromRGB(255, 255, 255); d.name.Visible = false
 
-    d.hp = track_drawing(Drawing.new("Text"))
-    d.hp.Size = 11; d.hp.Center = true; d.hp.Outline = true; d.hp.Color = Color3.fromRGB(0, 255, 100); d.hp.Visible = false
+        d.hp = track_drawing(Drawing.new("Text"))
+        d.hp.Size = 11; d.hp.Center = true; d.hp.Outline = true; d.hp.Color = Color3.fromRGB(0, 255, 100); d.hp.Visible = false
 
-    d.dist = track_drawing(Drawing.new("Text"))
-    d.dist.Size = 11; d.dist.Center = true; d.dist.Outline = true; d.dist.Color = C.dim; d.dist.Visible = false
+        d.dist = track_drawing(Drawing.new("Text"))
+        d.dist.Size = 11; d.dist.Center = true; d.dist.Outline = true; d.dist.Color = C.dim; d.dist.Visible = false
 
-    d.line = track_drawing(Drawing.new("Line"))
-    d.line.Thickness = 1; d.line.Color = C.accent; d.line.Transparency = 0.8; d.line.Visible = false
+        d.line = track_drawing(Drawing.new("Line"))
+        d.line.Thickness = 1; d.line.Color = C.accent; d.line.Transparency = 0.8; d.line.Visible = false
 
-    d.skel_lines = {}
-    for i = 1, 8 do
-        local l = track_drawing(Drawing.new("Line"))
-        l.Thickness = 1.5; l.Color = Color3.fromRGB(255, 255, 255); l.Transparency = 0.5; l.Visible = false
-        table.insert(d.skel_lines, l)
-    end
-
-    d.chams = Instance.new("Highlight")
-    d.chams.Name = "StormChams"
-    d.chams.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    d.chams.FillColor = C.silent
-    d.chams.FillTransparency = 0.5
-    d.chams.OutlineColor = C.accent
-    d.chams.OutlineTransparency = 0
-    d.chams.Enabled = false
-    d.chams.Parent = Workspace -- Colocado no Workspace pra renderizar direito
+        d.skel_lines = {}
+        for i = 1, 8 do
+            local l = track_drawing(Drawing.new("Line"))
+            l.Thickness = 1.5; l.Color = Color3.fromRGB(255, 255, 255); l.Transparency = 0.5; l.Visible = false
+            table.insert(d.skel_lines, l)
+        end
+    end)
 
     ESP[player] = d
 end
@@ -710,8 +706,6 @@ local function remove_esp(player)
             for _, l in pairs(obj) do pcall(function() l:Remove() end) end
         elseif type(obj) == "userdata" then
             pcall(function() obj:Remove() end)
-        elseif typeof(obj) == "Instance" then
-            pcall(function() obj:Destroy() end)
         end
     end
     ESP[player] = nil
@@ -731,10 +725,13 @@ local function update_item_esp()
         last_item_scan = tick()
         for _, v in ipairs(Workspace:GetDescendants()) do
             if v:IsA("Tool") and not item_esp_objects[v] then
-                local txt = track_drawing(Drawing.new("Text"))
-                txt.Size = 12; txt.Center = true; txt.Outline = true; txt.Color = Color3.fromRGB(255, 200, 0)
-                txt.Text = v.Name
-                item_esp_objects[v] = txt
+                local txt
+                pcall(function()
+                    txt = track_drawing(Drawing.new("Text"))
+                    txt.Size = 12; txt.Center = true; txt.Outline = true; txt.Color = Color3.fromRGB(255, 200, 0)
+                    txt.Text = v.Name
+                end)
+                if txt then item_esp_objects[v] = txt end
             end
         end
     end
@@ -763,35 +760,42 @@ local function update_esp()
 
     if not Config.esp.enabled then
         for _, d in pairs(ESP) do 
-            d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false 
-            if d.chams then d.chams.Enabled = false end
+            if d.box then d.box.Visible = false end
+            if d.name then d.name.Visible = false end
+            if d.hp then d.hp.Visible = false end
+            if d.dist then d.dist.Visible = false end
+            if d.line then d.line.Visible = false end
             if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
         end
         return
     end
+    
     for player, d in pairs(ESP) do
         local ch = player.Character
         local hum = ch and ch:FindFirstChildOfClass("Humanoid")
         local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
         
-        if d.chams then
-            d.chams.Adornee = ch
-            d.chams.Enabled = Config.esp.chams and ch ~= nil
-        end
-
         local skip = false
         if not ch or not hum or not hrp or hum.Health <= 0 then skip = true end
         if Config.esp.team_check and player.Team ~= nil and player.Team == LocalPlayer.Team then skip = true end
 
         if skip then
-            d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false; 
+            if d.box then d.box.Visible = false end
+            if d.name then d.name.Visible = false end
+            if d.hp then d.hp.Visible = false end
+            if d.dist then d.dist.Visible = false end
+            if d.line then d.line.Visible = false end
             if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
         else
             local head = ch:FindFirstChild("Head") or hrp
             local head_pos, on_screen = Camera:WorldToViewportPoint(head.Position)
             
             if not on_screen then
-                d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false; 
+                if d.box then d.box.Visible = false end
+                if d.name then d.name.Visible = false end
+                if d.hp then d.hp.Visible = false end
+                if d.dist then d.dist.Visible = false end
+                if d.line then d.line.Visible = false end
                 if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
             else
                 local top = Camera:WorldToViewportPoint((head.Position + Vector3.new(0, 0.8, 0)))
@@ -799,64 +803,76 @@ local function update_esp()
                 local height = math.abs(top.Y - bottom.Y)
                 local width = height * 0.55
 
-                d.box.Size = Vector2.new(width, height)
-                d.box.Position = Vector2.new(head_pos.X - width / 2, top.Y)
-                d.box.Visible = Config.esp.box
+                if d.box then
+                    d.box.Size = Vector2.new(width, height)
+                    d.box.Position = Vector2.new(head_pos.X - width / 2, top.Y)
+                    d.box.Visible = Config.esp.box
+                end
 
-                if Config.esp.name then
-                    d.name.Text = player.Name
-                    d.name.Position = Vector2.new(head_pos.X, top.Y - 16)
-                    d.name.Visible = true
-                else d.name.Visible = false end
+                if d.name then
+                    if Config.esp.name then
+                        d.name.Text = player.Name
+                        d.name.Position = Vector2.new(head_pos.X, top.Y - 16)
+                        d.name.Visible = true
+                    else d.name.Visible = false end
+                end
 
-                if Config.esp.hp then
-                    d.hp.Text = string.format("HP: %d", math.floor(hum.Health))
-                    d.hp.Position = Vector2.new(head_pos.X, bottom.Y + 2)
-                    d.hp.Visible = true
-                else d.hp.Visible = false end
+                if d.hp then
+                    if Config.esp.hp then
+                        d.hp.Text = string.format("HP: %d", math.floor(hum.Health))
+                        d.hp.Position = Vector2.new(head_pos.X, bottom.Y + 2)
+                        d.hp.Visible = true
+                    else d.hp.Visible = false end
+                end
 
-                if Config.esp.dist then
-                    local dist = math.floor((hrp.Position - Camera.CFrame.Position).Magnitude)
-                    d.dist.Text = string.format("[%dm]", dist)
-                    d.dist.Position = Vector2.new(head_pos.X, bottom.Y + 14)
-                    d.dist.Visible = true
-                else d.dist.Visible = false end
+                if d.dist then
+                    if Config.esp.dist then
+                        local dist = math.floor((hrp.Position - Camera.CFrame.Position).Magnitude)
+                        d.dist.Text = string.format("[%dm]", dist)
+                        d.dist.Position = Vector2.new(head_pos.X, bottom.Y + 14)
+                        d.dist.Visible = true
+                    else d.dist.Visible = false end
+                end
 
-                if Config.esp.line then
-                    d.line.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
-                    d.line.To = Vector2.new(head_pos.X, head_pos.Y)
-                    d.line.Visible = true
-                else d.line.Visible = false end
+                if d.line then
+                    if Config.esp.line then
+                        d.line.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                        d.line.To = Vector2.new(head_pos.X, head_pos.Y)
+                        d.line.Visible = true
+                    else d.line.Visible = false end
+                end
 
-                if Config.esp.skeleton then
-                    local function get_pos(part_name)
-                        local p = ch:FindFirstChild(part_name)
-                        if p then
-                            local sp, on_s = Camera:WorldToViewportPoint(p.Position)
-                            if on_s then return Vector2.new(sp.X, sp.Y) end
+                if d.skel_lines then
+                    if Config.esp.skeleton then
+                        local function get_pos(part_name)
+                            local p = ch:FindFirstChild(part_name)
+                            if p then
+                                local sp, on_s = Camera:WorldToViewportPoint(p.Position)
+                                if on_s then return Vector2.new(sp.X, sp.Y) end
+                            end
+                            return nil
                         end
-                        return nil
+
+                        local h = get_pos("Head")
+                        local ut = get_pos("UpperTorso") or get_pos("Torso")
+                        local lt = get_pos("LowerTorso")
+                        local la = get_pos("LeftUpperArm") or get_pos("Left Arm")
+                        local ra = get_pos("RightUpperArm") or get_pos("Right Arm")
+                        local ll = get_pos("LeftUpperLeg") or get_pos("Left Leg")
+                        local rl = get_pos("RightUpperLeg") or get_pos("Right Leg")
+
+                        local lines = d.skel_lines
+                        for _, l in pairs(lines) do l.Visible = false end
+                        
+                        if h and ut then lines[1].From = h; lines[1].To = ut; lines[1].Visible = true end
+                        if ut and lt then lines[2].From = ut; lines[2].To = lt; lines[2].Visible = true end
+                        if ut and la then lines[3].From = ut; lines[3].To = la; lines[3].Visible = true end
+                        if ut and ra then lines[4].From = ut; lines[4].To = ra; lines[4].Visible = true end
+                        if lt and ll then lines[5].From = lt; lines[5].To = ll; lines[5].Visible = true end
+                        if lt and rl then lines[6].From = lt; lines[6].To = rl; lines[6].Visible = true end
+                    else
+                        for _, l in pairs(d.skel_lines) do l.Visible = false end
                     end
-
-                    local h = get_pos("Head")
-                    local ut = get_pos("UpperTorso") or get_pos("Torso")
-                    local lt = get_pos("LowerTorso")
-                    local la = get_pos("LeftUpperArm") or get_pos("Left Arm")
-                    local ra = get_pos("RightUpperArm") or get_pos("Right Arm")
-                    local ll = get_pos("LeftUpperLeg") or get_pos("Left Leg")
-                    local rl = get_pos("RightUpperLeg") or get_pos("Right Leg")
-
-                    local lines = d.skel_lines
-                    for _, l in pairs(lines) do l.Visible = false end
-                    
-                    if h and ut then lines[1].From = h; lines[1].To = ut; lines[1].Visible = true end
-                    if ut and lt then lines[2].From = ut; lines[2].To = lt; lines[2].Visible = true end
-                    if ut and la then lines[3].From = ut; lines[3].To = la; lines[3].Visible = true end
-                    if ut and ra then lines[4].From = ut; lines[4].To = ra; lines[4].Visible = true end
-                    if lt and ll then lines[5].From = lt; lines[5].To = ll; lines[5].Visible = true end
-                    if lt and rl then lines[6].From = lt; lines[6].To = rl; lines[6].Visible = true end
-                else
-                    if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
                 end
             end
         end
@@ -947,6 +963,7 @@ local function start_spin()
 end
 local function set_spin(on) Config.exploits.spin = on; if on then start_spin() else if spin_conn then spin_conn:Disconnect(); spin_conn = nil end end end
 
+-- Ghost Simples (Só clona e esconde)
 local function toggle_ghost(on)
     Config.exploits.ghost = on
     local char = LocalPlayer.Character
@@ -969,17 +986,6 @@ local function toggle_ghost(on)
                 v.Transparency = 1
             end
         end
-        
-        task.spawn(function()
-            task.wait(0.2)
-            if ghost_model then
-                for _, v in pairs(ghost_model:GetDescendants()) do
-                    if v:IsA("BasePart") then
-                        v.Anchored = true
-                    end
-                end
-            end
-        end)
     else
         if ghost_model then ghost_model:Destroy() ghost_model = nil end
         for _, v in pairs(char:GetDescendants()) do
@@ -1045,7 +1051,6 @@ local function build_esp_page()
     
     section(esp_page, "Premium Visual")
     toggle(esp_page, "Esqueleto (Skeleton)", false, function(v) Config.esp.skeleton = v end)
-    toggle(esp_page, "Chams (Brilho)", false, function(v) Config.esp.chams = v end)
     toggle(esp_page, "ESP de Itens/Stands", false, function(v) Config.esp.item_esp = v end)
 end
 
