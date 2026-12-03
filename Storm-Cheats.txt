@@ -1,4 +1,4 @@
--- language: Lua, file: storm_cheats_v25.lua, target: Delta Executor (mobile), Roblox
+-- language: Lua, file: storm_cheats_v27.lua, target: Delta Executor (mobile), Roblox
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -20,7 +20,6 @@ local Config = {
     },
     exploits = {
         speed = 16, jump = 50, spin = false, spin_speed = 15, ghost = false, no_recoil = false,
-        rapid_fire = false, rapid_fire_speed = 0.1, -- NOVO
     },
 }
 
@@ -42,6 +41,9 @@ local C = {
     accent2   = Color3.fromRGB(147, 51, 234),
     text      = Color3.fromRGB(245, 245, 250),
     dim       = Color3.fromRGB(140, 140, 155),
+    orange    = Color3.fromRGB(255, 115, 0),   -- Laranja escuro/médio
+    neon      = Color3.fromRGB(255, 170, 0),  -- Borda neon quente
+    matte     = Color3.fromRGB(15, 15, 15),   -- Preto fosco
 }
 
 -- ===================== CLEANUP =====================
@@ -142,7 +144,7 @@ SubTitle.Size = UDim2.new(1, -100, 1, 0)
 SubTitle.Position = UDim2.new(0, 75, 0, 0)
 SubTitle.BackgroundTransparency = 1
 SubTitle.Text = "| CHEATS"
-SubTitle.TextColor3 = C.accent
+SubTitle.TextColor3 = C.orange -- Alterado para Laranja
 SubTitle.Font = Enum.Font.GothamBold
 SubTitle.TextSize = 11
 SubTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -172,20 +174,24 @@ CloseBtn.ZIndex = 2
 CloseBtn.Parent = Header
 Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
 
+-- BOLINHA MINIMIZADA
 local MiniBall = Instance.new("TextButton")
 MiniBall.Size = UDim2.new(0, 46, 0, 46)
 MiniBall.Position = UDim2.new(0, 16, 0.5, -23)
-MiniBall.BackgroundColor3 = C.accent
+MiniBall.BackgroundColor3 = C.orange      -- Cor de fundo laranja
 MiniBall.Text = "S"
-MiniBall.TextColor3 = Color3.fromRGB(0, 0, 0)
+MiniBall.TextColor3 = C.matte             -- Preto fosco
 MiniBall.Font = Enum.Font.GothamBlack
 MiniBall.TextSize = 18
 MiniBall.Visible = false
 MiniBall.Parent = ScreenGui
 Instance.new("UICorner", MiniBall).CornerRadius = UDim.new(1, 0)
+
 local miniStroke = Instance.new("UIStroke", MiniBall)
-miniStroke.Color = Color3.fromRGB(255, 255, 255)
-miniStroke.Thickness = 1
+miniStroke.Color = C.neon                 -- Borda neon
+miniStroke.Thickness = 2
+miniStroke.Transparency = 0.1
+miniStroke.Parent = MiniBall
 
 local function set_minimized(state)
     Main.Visible = not state
@@ -528,7 +534,7 @@ local function aim_step()
     Camera.CFrame = Camera.CFrame:Lerp(desired, alpha)
 
     if Config.aimbot.lock_char and LocalPlayer.Character then
-        local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+       local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
         if hrp then
             if not char_gyro or not char_gyro.Parent then
                 char_gyro = Instance.new("BodyGyro")
@@ -574,7 +580,6 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- ===================== HOOKS (SILENT E TIRO RÁPIDO) =====================
 local mt = getrawmetatable(game)
 local old_nc = mt.__namecall
 if not getgenv().StormOldNameCall then getgenv().StormOldNameCall = old_nc end
@@ -583,7 +588,6 @@ pcall(setreadonly, mt, false)
 mt.__namecall = newcclosure(function(self, ...)
     local method = getnamecallmethod()
     
-    -- Silent Aim
     if method == "Raycast" and Config.aimbot.silent and silent_target and not bypass_hook then
         if checkcaller and checkcaller() then return old_nc(self, ...) end
         local args = {...}
@@ -592,30 +596,11 @@ mt.__namecall = newcclosure(function(self, ...)
             return old_nc(self, table.unpack(args))
         end
     end
-
-    -- Tiro Rápido (Rapid Fire)
-    if method == "FireServer" and Config.exploits.rapid_fire then
-        if checkcaller and checkcaller() then return old_nc(self, ...) end
-        if self:IsA("Tool") then
-            local n = self.Name:lower()
-            -- Verifica se é uma arma
-            if n:find("gun") or n:find("m9") or n:find("pistol") or n:find("rifle") or n:find("smg") or n:find("taser") then
-                task.spawn(function()
-                    -- Dispara 3 vezes com o intervalo do slider
-                    for i = 1, 3 do
-                        pcall(old_nc, self, ...)
-                        task.wait(Config.exploits.rapid_fire_speed)
-                    end
-                end)
-                return 
-            end
-        end
-    end
-
     return old_nc(self, ...)
 end)
 pcall(setreadonly, mt, true)
 
+-- FOV Circles
 local fov_circle, silent_circle
 pcall(function()
     fov_circle = track_drawing(Drawing.new("Circle"))
@@ -908,10 +893,6 @@ local function build_exp_page()
     toggle(exp_page, "Fly", false, function(v) if v then start_fly() else stop_fly() end end)
     toggle(exp_page, "Noclip", false, set_noclip)
     toggle(exp_page, "Pulo infinito", false, set_infinite_jump)
-    
-    section(exp_page, "Armas")
-    toggle(exp_page, "Tiro Rápido (Rapid Fire)", false, function(v) Config.exploits.rapid_fire = v end)
-    slider(exp_page, "Velocidade do Tiro (1=Rápido)", 1, 50, 10, function(v) Config.exploits.rapid_fire_speed = v * 0.01 end)
     
     section(exp_page, "Combate")
     toggle(exp_page, "Spinbot", false, set_spin)
