@@ -1,4 +1,5 @@
--- language: Lua, file: storm_cheats_v19.lua, target: Delta Executor (mobile), Roblox
+-- language: Lua, file: storm_cheats_v19_2.lua, target: Delta Executor (mobile), Roblox
+-- === PARTE 1: CONFIG, UI BASE E ELEMENTOS ===
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -47,7 +48,7 @@ local C = {
     dim       = Color3.fromRGB(140, 140, 155),
 }
 
--- ===================== CLEANUP =====================
+-- CLEANUP
 if getgenv().StormRuntime then
     local old = getgenv().StormRuntime
     if old.gui then pcall(function() old.gui:Destroy() end) end
@@ -70,7 +71,7 @@ end
 getgenv().StormRuntime = { drawings = {}, gui = nil }
 local function track_drawing(d) if d then table.insert(getgenv().StormRuntime.drawings, d) end return d end
 
--- ===================== UI =====================
+-- UI BASE
 local gui_parent = (gethui and gethui()) or game:GetService("CoreGui")
 
 local ScreenGui = Instance.new("ScreenGui")
@@ -94,7 +95,6 @@ Main.Parent = ScreenGui
 Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 8)
 
 local shadow = Instance.new("ImageLabel")
-shadow.Name = "Shadow"
 shadow.AnchorPoint = Vector2.new(0.5, 0.5)
 shadow.Size = UDim2.new(1, 40, 1, 40)
 shadow.Position = UDim2.new(0.5, 0, 0.5, 0)
@@ -295,7 +295,6 @@ local function add_tab(name, label)
     return page
 end
 
--- ===================== ELEMENTOS =====================
 local function section(parent, txt)
     local l = Instance.new("TextLabel")
     l.Size = UDim2.new(1, 0, 0, 16)
@@ -476,9 +475,9 @@ local function button(parent, label, cb)
     b.MouseButton1Click:Connect(function()
         if cb then cb() end
     end)
-end
+end-- language: Lua
+-- === PARTE 2: AIMBOT, SILENT AIM E HOOKS ===
 
--- ===================== FUNÇÕES CORE =====================
 local function is_visible(part)
     if not part then return false end
     local params = RaycastParams.new()
@@ -494,7 +493,6 @@ local function is_visible(part)
     return ok and result == nil
 end
 
--- Aimbot
 local function get_aim_target()
     local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     local best, best_d = nil, Config.aimbot.fov
@@ -549,7 +547,6 @@ local function aim_step()
 end
 RunService:BindToRenderStep("StormAimbot", Enum.RenderPriority.Camera.Value + 1, aim_step)
 
--- Silent Aim
 local function get_silent_target()
     local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     local best, best_d = nil, Config.aimbot.silent_fov
@@ -579,7 +576,6 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- Hook Master (Silent Aim, Bullet No Clip, Tiro Rápido)
 local mt = getrawmetatable(game)
 local old_nc = mt.__namecall
 if not getgenv().StormOldNameCall then getgenv().StormOldNameCall = old_nc end
@@ -588,7 +584,6 @@ pcall(setreadonly, mt, false)
 mt.__namecall = newcclosure(function(self, ...)
     local method = getnamecallmethod()
     
-    -- Silent Aim
     if method == "Raycast" and Config.aimbot.silent and silent_target and not bypass_hook then
         if checkcaller and checkcaller() then return old_nc(self, ...) end
         local args = {...}
@@ -598,32 +593,31 @@ mt.__namecall = newcclosure(function(self, ...)
         end
     end
 
-    -- Bullet No Clip (Ignora paredes no tiro)
     if method == "Raycast" and Config.exploits.bullet_noclip and not bypass_hook then
         if checkcaller and checkcaller() then return old_nc(self, ...) end
         local args = {...}
         if typeof(args[3]) == "RaycastParams" then
             local new_params = RaycastParams.new()
             new_params.FilterType = Enum.RaycastFilterType.Exclude
-            new_params.FilterDescendantsInstances = {Workspace} -- Exclui o mapa inteiro
+            new_params.FilterDescendantsInstances = {Workspace} 
             new_params.IgnoreWater = true
             args[3] = new_params
             return old_nc(self, table.unpack(args))
         end
     end
     
-    -- Tiro Rápido (Rapid Fire)
     if method == "FireServer" and Config.exploits.rapid_fire then
         if checkcaller and checkcaller() then return old_nc(self, ...) end
-        local tool = self
-        if tool:IsA("Tool") and tool.Name:lower():find("gun") or tool.Name:lower():find("m9") or tool.Name:lower():find("pistol") then
-            -- Ignora o delay e dispara de novo rapidamente
-            task.spawn(function()
-                for i = 1, 3 do
-                    old_nc(self, ...)
-                end
-            end)
-            return 
+        if self:IsA("Tool") then
+            local n = self.Name:lower()
+            if n:find("gun") or n:find("m9") or n:find("pistol") then
+                task.spawn(function()
+                    for i = 1, 3 do
+                        old_nc(self, ...)
+                    end
+                end)
+                return 
+            end
         end
     end
 
@@ -631,7 +625,6 @@ mt.__namecall = newcclosure(function(self, ...)
 end)
 pcall(setreadonly, mt, true)
 
--- FOV Circles
 local fov_circle, silent_circle
 pcall(function()
     fov_circle = track_drawing(Drawing.new("Circle"))
@@ -653,35 +646,28 @@ RunService.RenderStepped:Connect(function()
         silent_circle.Visible = Config.aimbot.show_fov and Config.aimbot.silent and not Main.Visible
         silent_circle.Radius = Config.aimbot.silent_fov
         silent_circle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
-    end
-end)
+    end-- language: Lua
+-- === PARTE 3: SISTEMA DE ESP (BOX, SKELETON, CHAMS, ITENS) ===
 
--- ===================== ESP =====================
 local function create_esp(player)
     if player == LocalPlayer or ESP[player] then return end
     local d = {}
     
-    -- Box
     d.box = track_drawing(Drawing.new("Square"))
     d.box.Thickness = 1; d.box.Filled = false; d.box.Transparency = 1; d.box.Color = C.accent; d.box.Visible = false
 
-    -- Name
     d.name = track_drawing(Drawing.new("Text"))
     d.name.Size = 13; d.name.Center = true; d.name.Outline = true; d.name.Color = Color3.fromRGB(255, 255, 255); d.name.Visible = false
 
-    -- HP
     d.hp = track_drawing(Drawing.new("Text"))
     d.hp.Size = 11; d.hp.Center = true; d.hp.Outline = true; d.hp.Color = Color3.fromRGB(0, 255, 100); d.hp.Visible = false
 
-    -- Dist
     d.dist = track_drawing(Drawing.new("Text"))
     d.dist.Size = 11; d.dist.Center = true; d.dist.Outline = true; d.dist.Color = C.dim; d.dist.Visible = false
 
-    -- Line
     d.line = track_drawing(Drawing.new("Line"))
     d.line.Thickness = 1; d.line.Color = C.accent; d.line.Transparency = 0.8; d.line.Visible = false
 
-    -- Skeleton Lines
     d.skel_lines = {}
     for i = 1, 8 do
         local l = track_drawing(Drawing.new("Line"))
@@ -689,7 +675,6 @@ local function create_esp(player)
         table.insert(d.skel_lines, l)
     end
 
-    -- Chams (Highlight)
     d.chams = Instance.new("Highlight")
     d.chams.Name = "StormChams"
     d.chams.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
@@ -705,30 +690,37 @@ end
 
 local function remove_esp(player)
     local d = ESP[player]; if not d then return end
-    for _, obj in pairs(d) do 
-        if obj.Remove then pcall(function() obj:Remove() end)
-        elseif obj.Destroy then pcall(function() obj:Destroy() end) end
-    end
-    if d.skel_lines then
-        for _, l in pairs(d.skel_lines) do pcall(function() l:Remove() end) end
+    for key, obj in pairs(d) do 
+        if key == "skel_lines" then
+            for _, l in pairs(obj) do pcall(function() l:Remove() end) end
+        elseif type(obj) == "userdata" then
+            pcall(function() obj:Remove() end)
+        elseif typeof(obj) == "Instance" then
+            pcall(function() obj:Destroy() end)
+        end
     end
     ESP[player] = nil
 end
 
--- Item ESP Loop
+local last_item_scan = 0
 local function update_item_esp()
     if not Config.esp.item_esp then
-        for _, v in pairs(item_esp_objects) do pcall(function() v:Remove() end) end
-        table.clear(item_esp_objects)
+        if next(item_esp_objects) then
+            for _, v in pairs(item_esp_objects) do pcall(function() v:Remove() end) end
+            item_esp_objects = {}
+        end
         return
     end
     
-    for _, v in ipairs(Workspace:GetDescendants()) do
-        if v:IsA("Tool") and not item_esp_objects[v] then
-            local txt = track_drawing(Drawing.new("Text"))
-            txt.Size = 12; txt.Center = true; txt.Outline = true; txt.Color = Color3.fromRGB(255, 200, 0)
-            txt.Text = v.Name
-            item_esp_objects[v] = txt
+    if tick() - last_item_scan > 1 then
+        last_item_scan = tick()
+        for _, v in ipairs(Workspace:GetDescendants()) do
+            if v:IsA("Tool") and not item_esp_objects[v] then
+                local txt = track_drawing(Drawing.new("Text"))
+                txt.Size = 12; txt.Center = true; txt.Outline = true; txt.Color = Color3.fromRGB(255, 200, 0)
+                txt.Text = v.Name
+                item_esp_objects[v] = txt
+            end
         end
     end
     
@@ -758,7 +750,7 @@ local function update_esp()
         for _, d in pairs(ESP) do 
             d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false 
             if d.chams then d.chams.Enabled = false end
-            for _, l in pairs(d.skel_lines) do l.Visible = false end
+            if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
         end
         return
     end
@@ -774,13 +766,13 @@ local function update_esp()
 
         if not ch or not hum or not hrp or hum.Health <= 0 then
             d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false; 
-            for _, l in pairs(d.skel_lines) do l.Visible = false end
+            if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
             continue
         end
         local team_ok = not (Config.esp.team_check and player.Team ~= nil and player.Team == LocalPlayer.Team)
         if not team_ok then
             d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false; 
-            for _, l in pairs(d.skel_lines) do l.Visible = false end
+            if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
             continue
         end
         
@@ -788,7 +780,7 @@ local function update_esp()
         local head_pos, on_screen = Camera:WorldToViewportPoint(head.Position)
         if not on_screen then
             d.box.Visible = false; d.name.Visible = false; d.hp.Visible = false; d.dist.Visible = false; d.line.Visible = false; 
-            for _, l in pairs(d.skel_lines) do l.Visible = false end
+            if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
             continue
         end
         
@@ -826,7 +818,6 @@ local function update_esp()
             d.line.Visible = true
         else d.line.Visible = false end
 
-        -- Skeleton ESP
         if Config.esp.skeleton then
             local function get_pos(part_name)
                 local p = ch:FindFirstChild(part_name)
@@ -848,14 +839,14 @@ local function update_esp()
             local lines = d.skel_lines
             for _, l in pairs(lines) do l.Visible = false end
             
-            if h and ut then lines[1].From = h lines[1].To = ut lines[1].Visible = true end
-            if ut and lt then lines[2].From = ut lines[2].To = lt lines[2].Visible = true end
-            if ut and la then lines[3].From = ut lines[3].To = la lines[3].Visible = true end
-            if ut and ra then lines[4].From = ut lines[4].To = ra lines[4].Visible = true end
-            if lt and ll then lines[5].From = lt lines[5].To = ll lines[5].Visible = true end
-            if lt and rl then lines[6].From = lt lines[6].To = rl lines[6].Visible = true end
+            if h and ut then lines[1].From = h; lines[1].To = ut; lines[1].Visible = true end
+            if ut and lt then lines[2].From = ut; lines[2].To = lt; lines[2].Visible = true end
+            if ut and la then lines[3].From = ut; lines[3].To = la; lines[3].Visible = true end
+            if ut and ra then lines[4].From = ut; lines[4].To = ra; lines[4].Visible = true end
+            if lt and ll then lines[5].From = lt; lines[5].To = ll; lines[5].Visible = true end
+            if lt and rl then lines[6].From = lt; lines[6].To = rl; lines[6].Visible = true end
         else
-            for _, l in pairs(d.skel_lines) do l.Visible = false end
+            if d.skel_lines then for _, l in pairs(d.skel_lines) do l.Visible = false end end
         end
     end
 end
@@ -864,8 +855,9 @@ RunService.RenderStepped:Connect(update_esp)
 Players.PlayerAdded:Connect(function(p) p.CharacterAdded:Connect(function() task.wait(0.5); if Config.esp.enabled then create_esp(p) end end); if Config.esp.enabled then create_esp(p) end end)
 for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer and Config.esp.enabled then create_esp(p) end end
 Players.PlayerRemoving:Connect(remove_esp)
+end)-- language: Lua
+-- === PARTE 4: EXPLOITS, UI PAGES E INICIALIZAÇÃO ===
 
--- ===================== EXPLOITS E UTILS =====================
 local function get_char() local c = LocalPlayer.Character; return c, c and c:FindFirstChildOfClass("Humanoid"), c and c:FindFirstChild("HumanoidRootPart") end
 local function apply_speed(v) Config.exploits.speed = v; local _, h = get_char(); if h then h.WalkSpeed = v end end
 local function apply_jump(v) Config.exploits.jump = v; local _, h = get_char(); if h then h.UseJumpPower = true; h.JumpPower = v end end
@@ -943,7 +935,6 @@ local function start_spin()
 end
 local function set_spin(on) Config.exploits.spin = on; if on then start_spin() else if spin_conn then spin_conn:Disconnect(); spin_conn = nil end end end
 
--- Ghost Melhorado (Clone copia animações e parece vivo)
 local function toggle_ghost(on)
     Config.exploits.ghost = on
     local char = LocalPlayer.Character
@@ -959,7 +950,6 @@ local function toggle_ghost(on)
         end
         ghost_model.Parent = Workspace
         
-        -- Deixa o boneco original invisível
         for _, v in pairs(char:GetDescendants()) do
             if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
                 v.Transparency = 1
@@ -968,13 +958,16 @@ local function toggle_ghost(on)
             end
         end
         
-        -- Força o clone a ficar na pose atual (Anchored)
-        task.wait(0.2)
-        for _, v in pairs(ghost_model:GetDescendants()) do
-            if v:IsA("BasePart") then
-                v.Anchored = true
+        task.spawn(function()
+            task.wait(0.2)
+            if ghost_model then
+                for _, v in pairs(ghost_model:GetDescendants()) do
+                    if v:IsA("BasePart") then
+                        v.Anchored = true
+                    end
+                end
             end
-        end
+        end)
     else
         if ghost_model then ghost_model:Destroy() ghost_model = nil end
         for _, v in pairs(char:GetDescendants()) do
@@ -1000,15 +993,10 @@ end)
 
 LocalPlayer.CharacterAdded:Connect(function() task.wait(1); apply_speed(Config.exploits.speed); apply_jump(Config.exploits.jump); if Config.exploits.ghost then toggle_ghost(true) end end)
 
--- ===================== PÁGINAS =====================
 local function build_aim_page()
     local aim_page = add_tab("Aimbot", "Aimbot")
-    
     section(aim_page, "Geral")
     toggle(aim_page, "Ativar Aimbot", false, function(v) Config.aimbot.enabled = v end)
-    
-    section(aim_page, "Silent Aim (Magic Bullet)")
-    toggle(aim_page, "Ativar Silent Aim", false, function(v) Config.aimbot.enabled = v end)
     
     section(aim_page, "Silent Aim (Magic Bullet)")
     toggle(aim_page, "Ativar Silent Aim", false, function(v) Config.aimbot.silent = v end)
