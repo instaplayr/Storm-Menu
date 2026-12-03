@@ -1,5 +1,4 @@
--- language: Lua
--- === PARTE 1: CONFIG E UI BASE ===
+-- language: Lua, file: storm_cheats_v22.lua, target: Delta Executor (mobile), Roblox
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -48,7 +47,7 @@ local C = {
     dim       = Color3.fromRGB(140, 140, 155),
 }
 
--- CLEANUP
+-- ===================== CLEANUP =====================
 if getgenv().StormRuntime then
     local old = getgenv().StormRuntime
     if old.gui then pcall(function() old.gui:Destroy() end) end
@@ -73,7 +72,7 @@ end
 getgenv().StormRuntime = { drawings = {}, gui = nil }
 local function track_drawing(d) if d then table.insert(getgenv().StormRuntime.drawings, d) end return d end
 
--- UI BASE
+-- ===================== UI =====================
 local gui_parent = (gethui and gethui()) or game:GetService("CoreGui")
 
 local ScreenGui = Instance.new("ScreenGui")
@@ -470,9 +469,8 @@ local function button(parent, label, cb)
         if cb then cb() end
     end)
 end
--- language: Lua
--- === PARTE 2: AIMBOT, SILENT AIM E HOOKS ===
 
+-- ===================== FUNÇÕES CORE =====================
 local function is_visible(part)
     if not part then return false end
     local params = RaycastParams.new()
@@ -588,7 +586,7 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- Hook Master (Blindado)
+-- Hook Master
 pcall(function()
     if hookmetamethod and getrawmetatable then
         local mt = getrawmetatable(game)
@@ -665,9 +663,8 @@ RunService.RenderStepped:Connect(function()
         silent_circle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     end
 end)
--- language: Lua
--- === PARTE 3: SISTEMA DE ESP ===
 
+-- ===================== ESP =====================
 local function create_esp(player)
     if player == LocalPlayer or ESP[player] then return end
     local d = {}
@@ -883,9 +880,8 @@ RunService.RenderStepped:Connect(update_esp)
 Players.PlayerAdded:Connect(function(p) p.CharacterAdded:Connect(function() task.wait(0.5); if Config.esp.enabled then create_esp(p) end end); if Config.esp.enabled then create_esp(p) end end)
 for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer and Config.esp.enabled then create_esp(p) end end
 Players.PlayerRemoving:Connect(remove_esp)
--- language: Lua
--- === PARTE 4: EXPLOITS E PÁGINAS ===
 
+-- ===================== EXPLOITS E UTILS =====================
 local function get_char() local c = LocalPlayer.Character; return c, c and c:FindFirstChildOfClass("Humanoid"), c and c:FindFirstChild("HumanoidRootPart") end
 local function apply_speed(v) Config.exploits.speed = v; local _, h = get_char(); if h then h.WalkSpeed = v end end
 local function apply_jump(v) Config.exploits.jump = v; local _, h = get_char(); if h then h.UseJumpPower = true; h.JumpPower = v end end
@@ -963,7 +959,6 @@ local function start_spin()
 end
 local function set_spin(on) Config.exploits.spin = on; if on then start_spin() else if spin_conn then spin_conn:Disconnect(); spin_conn = nil end end end
 
--- Ghost Simples (Só clona e esconde)
 local function toggle_ghost(on)
     Config.exploits.ghost = on
     local char = LocalPlayer.Character
@@ -982,6 +977,15 @@ local function toggle_ghost(on)
         for _, v in pairs(char:GetDescendants()) do
             if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
                 v.Transparency = 1
+            elseif v:IsA("Decal") then
+                v.Transparency = 1
+            end
+        end
+    else
+        if ghost_model then ghost_model:Destroy() ghost_model = nil end
+        for _, v in pairs(char:GetDescendants()) do
+            if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
+                v.Transparency = 0
             elseif v:IsA("Decal") then
                 v.Transparency = 1
             end
@@ -1011,6 +1015,7 @@ end)
 
 LocalPlayer.CharacterAdded:Connect(function() task.wait(1); apply_speed(Config.exploits.speed); apply_jump(Config.exploits.jump); if Config.exploits.ghost then toggle_ghost(true) end end)
 
+-- ===================== PÁGINAS =====================
 local function build_aim_page()
     local aim_page = add_tab("Aimbot", "Aimbot")
     section(aim_page, "Geral")
